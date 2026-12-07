@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Otterlings' Holt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Spectral:ital,wght@0,500;0,600;1,500&family=Alegreya+Sans:wght@400;500;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, quiet, a little storybook; panels speak like a clerk's ledger
+   IDEA: Lysander's study seen from above, with a clerk's day-book beside it
+   PICTURE: Jo's painted isometric study; otters moved in code; cut-out layers let them pass behind furniture
+   COLOUR and TYPE (v28 restyle): walnut panels from the painting, lamp-gold brass, parchment ledger with ink; IM Fell English + Alegreya Sans
+   LAYOUT: room fills the stage, dispatch (or the room editor) on the right, day-book drawer along the bottom */
+:root{color-scheme:dark;--bg:#16211b;--panel:#1d2b23;--line:#33463a;--ink:#efe6d2;--soft:#b9b29f;--brass:#c9a24a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Nunito Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;margin:0}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr);height:100vh}
+.top{grid-column:1/3;display:flex;align-items:center;gap:18px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.top h1{font-size:22px;line-height:1.05}
+.top .tag{font-size:13px;color:var(--soft)}
+.dots{display:flex;gap:14px;margin-left:auto;font-size:13px;color:var(--soft);flex-wrap:wrap;align-items:center}
+.dots span span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,#556);margin-right:6px;vertical-align:1px}
+.sndchk{position:relative}.sndchk summary{list-style:none;display:inline-flex;align-items:center}.sndchk summary::-webkit-details-marker{display:none}
+.sndlist{position:absolute;right:0;top:46px;z-index:30;background:#16221ce8;border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(3,max-content);gap:6px;width:max-content}
+.sndlist .btn{min-height:34px;font-size:13px;white-space:nowrap}
+.pane .sub{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#9fb0a4);margin:8px 0 2px}.pane em{color:#e0b860;font-style:normal}
+.btn{min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#18251e;cursor:pointer}
+.btn:hover,.btn:focus-visible{border-color:var(--brass);outline:none}
+.btn[aria-pressed=true]{border-color:var(--brass);background:#2e3a2a;color:#fff}
+.btn.gold{border-color:var(--brass)}
+.main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+.stage{position:relative;overflow:hidden;background:#141a2e;touch-action:none}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+.otter,.station{cursor:pointer;outline:none}
+.otter:focus-visible .bob,.otter:focus-visible text{filter:drop-shadow(0 0 3px #c9a24a)}
+.station:hover .hl,.station:focus .hl{opacity:.9}
+.hl{opacity:0;transition:opacity .2s}
+.walking .bob{animation:bob .32s ease-in-out infinite alternate}
+.climbing .bob{animation:bob .5s ease-in-out infinite alternate}
+.sitting .bob{transform:translateY(4px) scale(1.04,.82);transform-box:fill-box;transform-origin:50% 100%}
+.editline{cursor:copy}
+@keyframes bob{to{transform:translateY(-3px)}}
+.otter.sheet .bob{animation:none}
+/* painted animation sheets carry their own motion: no squash or bob on top (the sitting squash made sleepers in the chair slide about) */
+.otter.anim .bob{animation:none!important;transform:none!important}
+.spr.breathe{animation:breathe 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes breathe{50%{transform:scale(1.015,1.04)}}
+.zz{animation:zz 3.2s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}30%{opacity:.9}100%{opacity:0;transform:translate(10px,-22px)}}
+@media(prefers-reduced-motion:reduce){.walking .bob,.climbing .bob,.zz,.spr.breathe{animation:none}}
+.editing #stations,.editing .otter{pointer-events:none}
+.editing.cut .stage{cursor:crosshair}
+.editing.pan .stage,.panning .stage{cursor:grab}
+.handle{cursor:move}
+.card{position:absolute;width:250px;background:var(--panel);border:1px solid var(--brass);border-radius:10px;padding:14px 16px;box-shadow:0 10px 30px #0008;display:none;z-index:5}
+.card.on{display:block}
+.card h3{font-size:19px}
+.card .role{color:var(--brass);font-size:13px;margin-bottom:8px}
+.card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px}
+.card dt{color:var(--soft)}
+.card dd{margin:0}
+.card .x{position:absolute;top:6px;right:8px;background:none;border:0;font-size:20px;width:32px;height:32px;cursor:pointer;color:var(--soft)}
+.banner{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--brass);padding:8px 20px;border-radius:30px;font-family:Spectral,serif;font-size:18px;display:none;z-index:4;white-space:nowrap}
+.banner.on{display:block}
+.zoombar{position:absolute;right:12px;bottom:12px;display:none;gap:6px;z-index:4}
+.editing .zoombar{display:flex}
+.zoombar .btn{min-width:44px;background:#1d2b23e6}
+.drawer{border-top:1px solid var(--line);background:var(--panel)}
+.tabs{display:flex;gap:4px;padding:6px 12px 0;align-items:center}
+.tabs button{background:none;border:0;padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;color:var(--soft);min-height:40px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--brass)}
+.tabs .fold{margin-left:auto}
+.pane{height:140px;overflow:auto;padding:8px 18px 12px;font-size:14px}
+.drawer.shut .pane{display:none}
+.row{display:grid;grid-template-columns:4.6em 9.5em 1fr;gap:10px;padding:4px 0;border-bottom:1px solid #2a3a31}
+.row time{color:var(--soft);white-space:nowrap}
+.row b{font-weight:600;color:var(--brass)}
+.empty{color:var(--soft);font-style:italic;padding:10px 0}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px}
+aside h2{font-size:18px;margin:4px 0 10px}
+aside h3{font-size:16px;margin:14px 0 8px}
+aside section+section{margin-top:22px}
+.editing #normal,#editor{display:none}
+.editing #editor{display:block}
+.roster{display:grid;gap:8px}
+.slot{display:grid;grid-template-columns:12px 1fr;gap:10px;align-items:start;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#18251e;text-align:left;width:100%}
+.slot[disabled]{opacity:.55}
+.slot:not([disabled]){cursor:pointer}
+.slot:not([disabled]):hover,.slot:focus-visible{border-color:var(--brass);outline:none}
+.slot i{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--c)}
+.slot strong{display:block;font-weight:600}
+.slot small{color:var(--soft);font-size:13px;display:block}
+.council{width:100%;min-height:46px;margin-top:4px;border-radius:8px;border:1px solid var(--brass);background:#2a3527;cursor:pointer;font-family:Spectral,serif;font-size:17px}
+.council:hover,.council:focus-visible{background:#35422f}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.legend{font-size:13px;color:var(--soft);display:grid;gap:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.layers{display:grid;gap:6px}
+.layers label{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-height:40px}
+.layers label:has(input:checked){border-color:var(--brass);background:#26332a}
+.layers i{width:14px;height:14px;border-radius:3px;background:var(--t)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.range{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+.range input{flex:1;accent-color:var(--brass)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px;min-height:32px}
+.check input{accent-color:var(--brass);width:18px;height:18px}
+.status{font-size:13px;color:var(--soft);margin-top:10px;min-height:1.5em}
+.status.warn{color:#e8b07a}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+kbd{font:12px "Nunito Sans";border:1px solid var(--line);border-radius:4px;padding:0 4px}
+@media(max-width:900px){body{overflow:auto}.app{grid-template-columns:1fr;height:auto}.top{grid-column:1}.main{height:78vh}aside{border-left:0;border-top:1px solid var(--line)}.dots{margin-left:0}}
+@media(max-width:600px){.row{grid-template-columns:3.8em 1fr}.row b{grid-column:2}.row span{grid-column:1/3}.main{height:70vh}}
+
+/* ✎ MAKE IT YOURS: colour themes. Copy a line, rename it, change the colours, and add it to the TH list in the script */
+:root,:root[data-ui=walnut]{--w1:#3a2616;--w1h:#4a321b;--w2:#2a1b11;--w3:#1a110a;--edge:#6b4a26;--m1:#e9c46e;--m2:#b9862f;--m3:#8e6020;--mink:#3a2410;--mhi:#f5d98f;--acc:#f2cf7a;--ink:#f3e6c8;--soft:#c9b48e;--paper:#f1e3c2;--pink:#3a2614;--pmut:#7d6342;--prule:#d4bf96;--pedge:#b99b68;--pwarn:#a3471d;--stamp:#7a2a22;--s1:#7a2a22;--s2:#4a1612;--s1h:#8f342a;--s2h:#561a14;--sink:#ffe9c4;--glowrgb:255 185 95;--cameo:#e8d6ad}
+:root[data-ui=moonlit]{--w1:#1f2a4a;--w1h:#2a3860;--w2:#172038;--w3:#0d1326;--edge:#3d4f7c;--m1:#eef1f7;--m2:#aab5ca;--m3:#6d7a94;--mink:#1a2238;--mhi:#ffffff;--acc:#c9d6f0;--ink:#e9edf5;--soft:#a7b3cc;--paper:#e9e6dc;--pink:#1f2740;--pmut:#5f6a85;--prule:#cfd2d8;--pedge:#a3a9b8;--pwarn:#8a4a2a;--stamp:#2f4a8a;--s1:#2a3f78;--s2:#16224a;--s1h:#354d8f;--s2h:#1c2a5a;--sink:#e9edf5;--glowrgb:170 195 255;--cameo:#e4e8f0}
+:root[data-ui=ivy]{--w1:#1f3326;--w1h:#2a4433;--w2:#18281d;--w3:#0e1912;--edge:#3f5e44;--m1:#f0b48a;--m2:#c07a4a;--m3:#8a4f2a;--mink:#2b1608;--mhi:#ffd9bf;--acc:#e8b48a;--ink:#eef0de;--soft:#b6c2a4;--paper:#eee8d2;--pink:#22301f;--pmut:#5f6e52;--prule:#d3d0b4;--pedge:#a9a983;--pwarn:#9a4a1d;--stamp:#2f5a36;--s1:#8a4a22;--s2:#52260f;--s1h:#9e5a2c;--s2h:#5e2e14;--sink:#ffe6d2;--glowrgb:255 190 130;--cameo:#ebe3c8}
+:root[data-ui=plum]{--w1:#33202f;--w1h:#432a3d;--w2:#251723;--w3:#150c14;--edge:#5e3a55;--m1:#e6c47a;--m2:#ad8740;--m3:#7a5a24;--mink:#2a1622;--mhi:#f5dda0;--acc:#e3b8d0;--ink:#f2e6ee;--soft:#c4a9ba;--paper:#efe4e0;--pink:#2e1a28;--pmut:#7a5c6e;--prule:#d8c8c8;--pedge:#b399a5;--pwarn:#8a2a4a;--stamp:#6a2450;--s1:#6e1e3a;--s2:#3e0f22;--s1h:#842a48;--s2h:#4a1428;--sink:#ffe3ec;--glowrgb:255 170 200;--cameo:#ead9df}
+:root[data-ui=raven]{--w1:#26262b;--w1h:#33333a;--w2:#1c1c20;--w3:#0f0f12;--edge:#45454f;--m1:#dfe2e7;--m2:#9aa0aa;--m3:#5f646e;--mink:#141418;--mhi:#ffffff;--acc:#8fd0c8;--ink:#ececee;--soft:#a8acb4;--paper:#ebe9e4;--pink:#1d1d22;--pmut:#62646c;--prule:#d2d0cb;--pedge:#a6a49e;--pwarn:#9a2a2a;--stamp:#1f5a5a;--s1:#8a1a1a;--s2:#4a0c0c;--s1h:#a02424;--s2h:#5a1010;--sink:#ffe2e2;--glowrgb:140 210 200;--cameo:#e6e6e6}
+.top{position:relative;z-index:20}
+.themes{position:relative}.themes summary{list-style:none;display:inline-flex;align-items:center;gap:8px}.themes summary::-webkit-details-marker{display:none}
+.themelist{position:absolute;right:0;top:46px;z-index:30;display:grid;gap:6px;padding:10px;width:max-content;background:color-mix(in srgb,var(--w2) 96%,transparent);border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 24px #000a}
+.themelist button{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 14px 6px 8px;border-radius:10px;border:1px solid transparent;background:none;cursor:pointer;color:var(--ink);text-align:left}
+.themelist button:hover,.themelist button:focus-visible,.themelist button[aria-checked=true]{border-color:var(--acc);outline:none}
+.sw{display:inline-flex;border-radius:999px;overflow:hidden;box-shadow:0 0 0 1px #0008}.sw i{width:14px;height:22px}
+.themelist small{display:block;color:var(--soft);font-size:12px}
+.sw[data-ui=walnut]{--w1:#3a2616;--w1h:#4a321b;--w2:#2a1b11;--w3:#1a110a;--edge:#6b4a26;--m1:#e9c46e;--m2:#b9862f;--m3:#8e6020;--mink:#3a2410;--mhi:#f5d98f;--acc:#f2cf7a;--ink:#f3e6c8;--soft:#c9b48e;--paper:#f1e3c2;--pink:#3a2614;--pmut:#7d6342;--prule:#d4bf96;--pedge:#b99b68;--pwarn:#a3471d;--stamp:#7a2a22;--s1:#7a2a22;--s2:#4a1612;--s1h:#8f342a;--s2h:#561a14;--sink:#ffe9c4;--glowrgb:255 185 95;--cameo:#e8d6ad}
+.sw[data-ui=moonlit]{--w1:#1f2a4a;--w1h:#2a3860;--w2:#172038;--w3:#0d1326;--edge:#3d4f7c;--m1:#eef1f7;--m2:#aab5ca;--m3:#6d7a94;--mink:#1a2238;--mhi:#ffffff;--acc:#c9d6f0;--ink:#e9edf5;--soft:#a7b3cc;--paper:#e9e6dc;--pink:#1f2740;--pmut:#5f6a85;--prule:#cfd2d8;--pedge:#a3a9b8;--pwarn:#8a4a2a;--stamp:#2f4a8a;--s1:#2a3f78;--s2:#16224a;--s1h:#354d8f;--s2h:#1c2a5a;--sink:#e9edf5;--glowrgb:170 195 255;--cameo:#e4e8f0}
+.sw[data-ui=ivy]{--w1:#1f3326;--w1h:#2a4433;--w2:#18281d;--w3:#0e1912;--edge:#3f5e44;--m1:#f0b48a;--m2:#c07a4a;--m3:#8a4f2a;--mink:#2b1608;--mhi:#ffd9bf;--acc:#e8b48a;--ink:#eef0de;--soft:#b6c2a4;--paper:#eee8d2;--pink:#22301f;--pmut:#5f6e52;--prule:#d3d0b4;--pedge:#a9a983;--pwarn:#9a4a1d;--stamp:#2f5a36;--s1:#8a4a22;--s2:#52260f;--s1h:#9e5a2c;--s2h:#5e2e14;--sink:#ffe6d2;--glowrgb:255 190 130;--cameo:#ebe3c8}
+.sw[data-ui=plum]{--w1:#33202f;--w1h:#432a3d;--w2:#251723;--w3:#150c14;--edge:#5e3a55;--m1:#e6c47a;--m2:#ad8740;--m3:#7a5a24;--mink:#2a1622;--mhi:#f5dda0;--acc:#e3b8d0;--ink:#f2e6ee;--soft:#c4a9ba;--paper:#efe4e0;--pink:#2e1a28;--pmut:#7a5c6e;--prule:#d8c8c8;--pedge:#b399a5;--pwarn:#8a2a4a;--stamp:#6a2450;--s1:#6e1e3a;--s2:#3e0f22;--s1h:#842a48;--s2h:#4a1428;--sink:#ffe3ec;--glowrgb:255 170 200;--cameo:#ead9df}
+.sw[data-ui=raven]{--w1:#26262b;--w1h:#33333a;--w2:#1c1c20;--w3:#0f0f12;--edge:#45454f;--m1:#dfe2e7;--m2:#9aa0aa;--m3:#5f646e;--mink:#141418;--mhi:#ffffff;--acc:#8fd0c8;--ink:#ececee;--soft:#a8acb4;--paper:#ebe9e4;--pink:#1d1d22;--pmut:#62646c;--prule:#d2d0cb;--pedge:#a6a49e;--pwarn:#9a2a2a;--stamp:#1f5a5a;--s1:#8a1a1a;--s2:#4a0c0c;--s1h:#a02424;--s2h:#5a1010;--sink:#ffe2e2;--glowrgb:140 210 200;--cameo:#e6e6e6}
+/* ---- v28: storybook dress. Walnut and brass like the study's own desk, a parchment ledger, cameo portraits ---- */
+:root{--bg:var(--w3);--panel:var(--w2);--line:var(--edge);--brass:var(--acc);--brass2:var(--acc);--paperink:var(--pink);--rule:var(--prule)}
+body{font:15px/1.5 "Alegreya Sans","Nunito Sans",system-ui,sans-serif;background:radial-gradient(120% 90% at 40% 30%,var(--w3),var(--w3))}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400}
+.wood{background:linear-gradient(180deg,var(--w1),var(--w2) 60%,var(--w3))}
+.top{background:linear-gradient(180deg,var(--w1),var(--w2));border-bottom:0;box-shadow:inset 0 -1px 0 #0008,0 1px 0 var(--edge);padding:10px 20px}
+.plaque{display:flex;align-items:center;gap:12px;padding:5px 18px 6px 10px;border-radius:999px;background:linear-gradient(180deg,var(--m1),var(--m2) 55%,var(--m3));box-shadow:inset 0 1px 0 #fff6,inset 0 -2px 3px #0005,0 2px 6px #0007;color:var(--mink)}
+.plaque h1{font-size:23px;color:var(--mink);text-shadow:0 1px 0 var(--mhi)}
+.crest{width:30px;height:30px;border-radius:50%;background:var(--mink) url(sprites/kip_sleep.webp) 50% 60%/150% auto no-repeat;box-shadow:0 0 0 2px var(--acc),inset 0 0 6px #000a}
+.top .tag{font-family:"IM Fell English",serif;font-style:italic;font-size:15px;color:var(--brass2)}
+.dots{color:var(--soft)}
+.btn{border-radius:999px;border:1px solid var(--edge);background:linear-gradient(180deg,var(--w1),var(--w2));box-shadow:inset 0 1px 0 #ffffff14;color:var(--ink);font-family:"Alegreya Sans",sans-serif;font-weight:500}
+.btn:hover,.btn:focus-visible{border-color:var(--brass2);color:#fff}
+.btn[aria-pressed=true]{background:linear-gradient(180deg,var(--w1h),var(--w2));border-color:var(--brass2);color:var(--ink)}
+.btn.gold{border-color:var(--brass)}
+.sndlist{background:color-mix(in srgb,var(--w2) 95%,transparent);border-color:var(--line)}
+.stage{background:radial-gradient(70% 70% at 50% 45%,#22305a,#0e1224 75%)}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 18px var(--w3),inset 0 0 0 1px var(--edge)}
+aside{background:linear-gradient(180deg,var(--w2),var(--w3));border-left:0;box-shadow:inset 1px 0 0 var(--edge),-6px 0 18px #0006}
+aside h2{font-size:22px;color:var(--brass2);display:flex;align-items:center;gap:10px}
+aside h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--edge),transparent)}
+.roster{gap:10px}
+.slot{grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:8px 12px 8px 8px;border:1px solid var(--edge);border-radius:12px;background:linear-gradient(180deg,var(--w1),var(--w2));box-shadow:inset 0 1px 0 #ffffff10,0 2px 4px #0005}
+.slot:not([disabled]):hover,.slot:focus-visible{border-color:var(--brass2);background:linear-gradient(180deg,var(--w1h),var(--w2))}
+.cameo{width:52px;height:52px;border-radius:50%;background:var(--cameo) var(--img) 50% 6%/128% auto no-repeat;box-shadow:0 0 0 3px var(--c),0 0 0 4px var(--w3),inset 0 0 8px #0006}
+.cameo:not(.kip){--cs:52px;background-size:calc(var(--cs)*1.6) auto;background-position:calc(var(--cs)*.5 - var(--cs)*1.6*var(--hx,.32)) calc(var(--cs)*.05)}
+.card .cameo:not(.kip){--cs:58px}
+.cameo.kip{background-position:40% 70%;background-size:170% auto}
+.slot strong{font-family:"IM Fell English",serif;font-weight:400;font-size:18px;line-height:1.1}
+.slot small{font-size:13px;color:var(--soft)}
+.slot .lamp{width:12px;height:12px;margin:0;border-radius:50%;background:var(--w1);box-shadow:inset 0 1px 2px #000a}
+.slot.st-working .lamp{background:radial-gradient(circle at 40% 35%,#fff6c8,rgb(var(--glowrgb)) 60%,#a86a10);box-shadow:0 0 10px 3px rgb(var(--glowrgb) / .6);animation:glow 2.2s ease-in-out infinite}
+.slot.st-asleep .lamp{background:#8f86b8;box-shadow:0 0 6px #8f86b866}
+@keyframes glow{50%{box-shadow:0 0 16px 5px rgb(var(--glowrgb) / .73)}}
+.council{border-radius:14px;border:1px solid var(--brass2);background:radial-gradient(120% 140% at 50% 0%,var(--s1),var(--s2));color:var(--sink);font-family:"IM Fell English SC",serif;font-size:19px;letter-spacing:.02em;box-shadow:inset 0 1px 0 #ffffff26,inset 0 -3px 6px #0006,0 3px 8px #0007;min-height:52px}
+.council:hover,.council:focus-visible{background:radial-gradient(120% 140% at 50% 0%,var(--s1h),var(--s2h));outline:none}
+.note{font-style:italic;font-family:"IM Fell English",serif;font-size:14px}
+.legend{font-size:14px}.legend strong{font-family:"IM Fell English",serif;font-weight:400!important;color:var(--brass2)!important}
+.drawer{background:linear-gradient(180deg,var(--w2),var(--w3));border-top:0;box-shadow:inset 0 1px 0 var(--edge),0 -6px 16px #0006}
+.tabs{padding:8px 16px 0;gap:2px}
+.tabs button{font-family:"IM Fell English",serif;font-size:17px;color:var(--soft);border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;padding:6px 16px}
+.tabs button[aria-selected=true]{color:var(--paperink);background:var(--paper);border-color:var(--pedge)}
+.tabs .fold{font-family:"Alegreya Sans",sans-serif;font-size:14px}
+.pane{margin:0 16px 12px;border-radius:0 8px 8px 8px;background:var(--paper) repeating-linear-gradient(180deg,transparent 0 29px,var(--prule) 29px 30px);color:var(--paperink);box-shadow:inset 0 0 30px color-mix(in srgb,var(--pedge) 35%,transparent),0 2px 6px #0006;padding:6px 18px 10px 58px;position:relative;height:150px}
+.pane::before{content:"";position:absolute;left:44px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--stamp) 50%,transparent)}
+.drawer.shut .pane{display:none}
+.row{border-bottom:0;min-height:30px;align-items:baseline;padding:4px 0 0}
+.row time{color:var(--pmut);font-variant-numeric:tabular-nums}
+.row b{color:var(--stamp);font-family:"IM Fell English",serif;font-weight:400;font-size:16px}
+.pane .sub{font-family:"IM Fell English SC",serif;letter-spacing:.03em;text-transform:none;font-size:15px;color:var(--pmut);margin:6px 0 0}
+.pane em{color:var(--pwarn)}
+.empty{color:var(--pmut);font-family:"IM Fell English",serif}
+.card{width:270px;background:var(--paper);color:var(--paperink);border:1px solid var(--pedge);border-radius:12px;box-shadow:0 12px 30px #000a,inset 0 0 30px color-mix(in srgb,var(--pedge) 28%,transparent);padding:14px 16px 14px}
+.card h3{font-size:22px;color:var(--paperink)}
+.card .head{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.card .cameo{width:58px;height:58px;flex:none}
+.card .role{color:var(--stamp);font-family:"IM Fell English",serif;font-style:italic;font-size:15px;margin:0}
+.card dt{color:var(--pmut)}
+.card .x{color:var(--pmut)}
+.banner{background:linear-gradient(180deg,var(--m1),var(--m2) 55%,var(--m3));color:var(--mink);border:0;font-family:"IM Fell English SC",serif;font-size:20px;box-shadow:0 4px 14px #000a,inset 0 1px 0 #fff6}
+@media(prefers-reduced-motion:reduce){.slot.st-working .lamp{animation:none}}
+@media(min-width:901px){#dots{display:none!important}}
+.card h3{padding-right:22px}
+@media(max-width:600px){.pane{padding-left:18px}.pane::before{display:none}}
+
+/* ---- v29: light and material. Living lamplight, cursor sheen on brass, smoked amber glass, paper grain and ink, springy cameos ---- */
+@property --lamp{syntax:'<number>';inherits:true;initial-value:.7}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{--lamp:.7;animation:flicker 9s linear infinite;--spring:linear(0,.44 8%,.9 17%,1.1 26%,1.06 34%,.99 45%,1.01 60%,1)}
+@keyframes flicker{0%{--lamp:.7}9%{--lamp:.78}13%{--lamp:.66}27%{--lamp:.74}38%{--lamp:.71}44%{--lamp:.84}47%{--lamp:.69}63%{--lamp:.76}78%{--lamp:.64}88%{--lamp:.8}100%{--lamp:.7}}
+body{background:var(--w3)}
+body::before{content:"";position:fixed;inset:-60px;background:url(backdrop.webp) center/cover;filter:blur(38px) saturate(1.25) brightness(.5);z-index:-1}
+body::after{content:"";position:fixed;inset:0;background:color-mix(in srgb,var(--w3) 45%,transparent);z-index:-1}
+.app{position:relative;z-index:0}
+.stage{background:transparent}
+.top,aside,.drawer{backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.top{background:radial-gradient(60% 160% at 22% 0%,rgb(var(--glowrgb) / calc(var(--lamp)*.16)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--w1) 85%,transparent),color-mix(in srgb,var(--w2) 82%,transparent))}
+aside{background:radial-gradient(90% 40% at 0% 30%,rgb(var(--glowrgb) / calc(var(--lamp)*.14)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--w2) 80%,transparent),color-mix(in srgb,var(--w3) 85%,transparent))}
+.drawer{background:radial-gradient(50% 120% at 45% 0%,rgb(var(--glowrgb) / calc(var(--lamp)*.15)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--w2) 80%,transparent),color-mix(in srgb,var(--w3) 85%,transparent))}
+.plaque{box-shadow:inset 0 1px 0 #fff6,inset 0 -2px 3px #0005,0 2px 6px #0007,0 0 calc(var(--lamp)*22px) rgb(var(--glowrgb) / calc(var(--lamp)*.45))}
+.slot .lamp{transition:none}
+.slot.st-working .lamp{animation:none;box-shadow:0 0 calc(var(--lamp)*16px) calc(var(--lamp)*4px) rgb(var(--glowrgb) / .67)}
+.plaque/* paper */
+.pane,.card{background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .15 0 0 0 -.8 .38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),repeating-linear-gradient(180deg,transparent 0 29px,var(--prule) 29px 30px);background-color:var(--paper);background-blend-mode:multiply}
+.card{background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .15 0 0 0 -.8 .38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");border:0}
+.pane{border-radius:2px 6px 4px 7px}
+.row.fresh span{background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='8' preserveAspectRatio='none'%3E%3Cpath d='M1 5 C60 2 110 7 170 4 S300 2 399 5' fill='none' stroke='%237a2a22' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 0 100%/0% 6px no-repeat;animation:ink 1.4s ease-out .2s forwards;padding-bottom:4px}
+@keyframes ink{to{background-size:100% 6px}}
+/* springy cameos */
+.slot .cameo{transition:transform .7s var(--spring),box-shadow .3s}
+.slot:hover .cameo,.slot:focus-visible .cameo{transform:translateY(-3px) scale(1.09) rotate(-3deg);box-shadow:0 0 0 3px var(--c),0 0 0 4px var(--w3),0 6px 12px #000a,0 0 14px var(--c)}
+.slot{transition:transform .5s var(--spring)}
+.slot:active{transform:scale(.98)}
+/* the council seal: a gold rim runs round it while the council is called or sitting */
+.council{position:relative;isolation:isolate}
+.council::before{content:"";position:absolute;inset:-3px;border-radius:17px;padding:3px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none;background:conic-gradient(from var(--ang),transparent 0 60%,var(--acc) 75%,#fff4cc 80%,var(--acc) 85%,transparent 100%);opacity:0;transition:opacity .4s}
+.insession .council::before,.council:hover::before{opacity:1;animation:rim 3s linear infinite}
+@keyframes rim{to{--ang:360deg}}
+.insession .council{color:#fff}
+.council@media(prefers-reduced-motion:reduce){:root{animation:none}.insession .council::before,.council:hover::before{animation:none}.row.fresh span{animation:none;background-size:100% 6px}.slot .cameo,.slot{transition:none}}
+@media(prefers-reduced-transparency:reduce){.top,aside,.drawer{backdrop-filter:none;background-color:var(--w2)}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="plaque"><span class="crest" aria-hidden="true"></span><h1>The Otterlings' Holt</h1></div>
+    <span class="tag" id="jobtag">No jobs running: the Otterlings are pottering</span>
+    <div class="dots"><span id="dots" style="display:flex;gap:14px;flex-wrap:wrap"></span><button class="btn" id="soundbtn" aria-pressed="false" title="Music and room sounds">Sound: off</button><details class="themes" id="themes"><summary class="btn">Theme</summary><div class="themelist" role="radiogroup" aria-label="Colour theme"></div></details><button class="btn" id="musicbtn" title="Which music plays">Music: track</button><details id="sndchk" class="sndchk"><summary class="btn">Sound check</summary><div class="sndlist"></div></details><button class="btn gold" id="editbtn" aria-pressed="false">Edit the room</button></div>
+  </header>
+  <div class="main">
+    <div class="stage" id="stage">
+      <svg id="room" viewBox="0 0 1448 1086" preserveAspectRatio="xMidYMid meet" role="img" aria-label="A painted study with workstations and a council rug"></svg>
+      <div class="banner" id="banner">Otter Council is in session</div>
+      <div class="card" id="card" role="dialog" aria-live="polite"><button class="x" id="cardx" aria-label="Close">×</button><div id="cardbody"></div></div>
+      <div class="zoombar"><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="zfit">Fit</button><button class="btn" id="zin" aria-label="Zoom in">+</button></div>
+    </div>
+    <div class="drawer" id="drawer">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-t="tasks">Tasks</button>
+        <button role="tab" aria-selected="false" data-t="log">Day-book</button>
+        <button role="tab" aria-selected="false" data-t="sched">Scheduled</button>
+        <button class="fold" id="fold" aria-expanded="true">Fold away</button>
+      </div>
+      <div class="pane" id="pane"></div>
+    </div>
+  </div>
+  <aside>
+    <div id="normal">
+      <section>
+        <h2>Dispatch</h2>
+        <div class="roster" id="roster"></div>
+        <p class="note">Spare names wait for a fifth helper: Blotter, Plotter, Totter and Potter.</p>
+      </section>
+      <section>
+        <h2>Council</h2>
+        <button class="council" id="council">Call the Otter Council</button>
+        <p class="note">Everyone awake walks to the rug, confers, then goes back to their station. Kip stays asleep.</p>
+      </section>
+      <section>
+        <h2>Stations</h2>
+        <div class="legend" id="legend"></div>
+      </section>
+    </div>
+    <div id="editor">
+      <h2>Edit the room</h2>
+      <div class="seg">
+        <button class="btn" data-mode="cut" aria-pressed="true">Cut-outs</button>
+        <button class="btn" data-mode="points" aria-pressed="false">Route points</button>
+      </div>
+      <div id="cutpanel">
+        <h3>Layer</h3>
+        <div class="layers" id="layers"></div>
+        <h3>Brush</h3>
+        <div class="tools">
+          <button class="btn" data-tool="add" aria-pressed="true">Add (A)</button>
+          <button class="btn" data-tool="erase" aria-pressed="false">Erase (E)</button>
+          <button class="btn" data-tool="pan" aria-pressed="false">Move view</button>
+          <button class="btn" data-tool="otter" aria-pressed="false">Place test otter</button>
+        </div>
+        <div class="range"><label for="size">Size</label><input type="range" id="size" min="3" max="120" value="24"><span id="sizev">24</span></div>
+        <label class="check"><input type="checkbox" id="showtest" checked> Show the test otter</label>
+        <div class="actions"><button class="btn" id="undo">Undo paint</button><button class="btn" id="undol">Undo line</button></div>
+        <p class="note">Paint over the parts of the picture that should stand in front of an otter. Tinted means "in front". The dashed line with diamonds is the layer's ground line, where it meets the floor at the front: an otter whose feet are above it walks behind the layer, below it in front. Drag the diamonds to adjust it. Scroll to zoom, hold <kbd>Space</kbd> and drag to move around, <kbd>[</kbd> <kbd>]</kbd> for brush size, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo.</p>
+      </div>
+      <div id="pointpanel" hidden>
+        <p class="note" style="margin-top:12px">Drag any point. Gold points are where an Otterling stands to use a station; cream ones are the path between. The ladder has two (its foot and the rung where reading happens), and so does the chair (the hop-up spot and the seat). Kip's bed moves Kip. Double-click a dashed path to add a point; Alt-click or right-click a cream point to remove it.</p>
+        <div class="actions"><button class="btn" id="undop">Undo</button></div>
+      </div>
+      <h3>Keeping it</h3>
+      <div class="status" id="status">Loading…</div>
+      <div class="actions"><button class="btn" id="export">Export file</button><button class="btn" id="copyjson">Copy as text</button></div>
+      <div class="actions" style="margin-top:14px"><button class="btn gold" id="done">Done editing</button></div>
+    </div>
+  </aside>
+</div>
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const IW=1448,IH=1086,K=IW/1400;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+const sx=a=>[a[0]*K,a[1]*K];
+
+/* ✎ MAKE IT YOURS: route points for your painting. Easiest: use 'Edit the room', then 'Copy as text' and paste the points here (see README) */
+/* route points (image pixels); LT = ladder stop, KIP = Kip's bed; neither is part of the floor graph */
+const DEF={L0:[320,500],L1:[300,600],L2:[400,750],MAT:[430,920],F1:[640,820],C:[955,788],F3:[1060,810],R1:[1160,640],R2:[1165,545],B1:[985,465],B2:[840,445],B3:[520,435],LT:[965,300],KIP:[800,592],DESK:[667,740],CHR:[700,462],P1:[541,440]};
+/* the points as tuned in the room editor, in image pixels (these win over DEF above) */
+const DEFN={"B1":[946,467],"B2":[864,484],"B3":[756,514],"C":[940,852],"CHR":[722,482],"DESK":[480,692],"F1":[791,768],"F3":[1154,864],"KIP":[827,578],"L0":[468,455],"L1":[227,631],"L2":[582,810],"LT":[981,303],"MAT":[445,952],"P1":[765,415],"R1":[1343,708],"R2":[1235,561]};
+let N=JSON.parse(JSON.stringify(DEFN));
+const LABEL={L1:'Filing cabinet',F1:'IN/OUT tray (waiting spot)',C:'Council rug',MAT:'Doormat',F3:'Speaking horn',R2:'Moon calendar',B1:'Ladder foot',B3:'Chair foot (hop-up spot)',CHR:'Chair seat',DESK:'Desk (work spot)',LT:'Ladder stop (reading)',KIP:"Kip's bed"};
+const DEFE=[['L0','L1'],['L1','L2'],['L2','MAT'],['L2','DESK'],['DESK','F1'],['F1','C'],['C','F3'],['F3','R1'],['R1','R2'],['R2','B1'],['B1','B2'],['B2','B3'],['B3','P1'],['P1','L0']];
+const OFFGRAPH=['LT','KIP','CHR'];
+let E=DEFE.map(e=>[...e]),ADJ={};
+function buildAdj(){ADJ={};for(const [a,b] of E){(ADJ[a]=ADJ[a]||[]).push(b);(ADJ[b]=ADJ[b]||[]).push(a)}}buildAdj();
+const dist=(a,b)=>Math.hypot(N[a][0]-N[b][0],N[a][1]-N[b][1]);
+function route(from,to,wf=dist){const d={},prev={},q=new Set(Object.keys(ADJ));for(const k of q)d[k]=Infinity;d[from]=0;
+  while(q.size){let u=null;for(const k of q)if(u===null||d[k]<d[u])u=k;q.delete(u);if(u===to)break;for(const v of ADJ[u]){const nd=d[u]+wf(u,v);if(nd<d[v]){d[v]=nd;prev[v]=u}}}
+  const p=[];let c=to;while(c&&c!==from){p.unshift(c);c=prev[c]}return p}
+
+/* ✎ MAKE IT YOURS: stations: what each spot in the room is for, and which route point an animal stands on (see README) */
+const ST={
+  reading:{name:'Bookcase and ladder',job:'Reading and research',node:'B1',hot:[950,270,70,170]},
+  filing:{name:'Filing cabinet',job:'Filing and memory',node:'L1',hot:[150,450,95,160]},
+  calendar:{name:'Moon calendar',job:'Dates and reminders',node:'R2',hot:[1240,330,95,105]},
+  post:{name:'Doormat',job:'Letters and post',node:'MAT',hot:[415,935,105,42]},
+  trumpet:{name:'Speaking horn',job:'Sending word: messages and voice notes',node:'F3',hot:[1215,720,95,105]},
+  desk:{name:'Desk',job:'Desk work: writing and sorting',node:'DESK',hot:[700,640,170,70]},
+  chair:{name:'Wing chair',job:'A sit-down break between jobs',node:'B3',hot:[675,400,95,85]},
+  intray:{name:'IN tray',job:'Idle. Kip sleeps here; others wait by the desk',node:'F1',hot:[800,570,48,30]},
+  rug:{name:'Council rug',job:"Where the Otter Council meets, on the rug's front corner",node:'C',hot:[960,790,80,38]}
+};
+/* ✎ MAKE IT YOURS: your animals: name, tie/accent colour, favourite stations, usual work (see README) */
+const OT=[
+  {id:'sig',name:'Significant Otter',c:'#8a2433',state:'preview',station:'intray',fav:['desk','intray'],role:'Brings the finished page; chairs the council',task:'None yet. Pottering about the room while there is no work.'},
+  {id:'kip',name:'Kip',c:'#a89ac9',state:'asleep',station:'intray',role:'Sleeps in the IN tray, bow tie undone',task:'None. Kip is always asleep.'},
+  {id:'s3',name:'Jotter',c:'#2f5490',state:'preview',fav:['filing'],role:'Files things away',task:'None yet. Pottering about the room while there is no work.'},
+  {id:'s4',name:'Spotter',c:'#c99a2e',state:'preview',fav:['reading'],role:'Reads and looks things up, up the ladder',task:'None yet. Pottering about the room while there is no work.'},
+  {id:'s5',name:'Trotter',c:'#2f6a42',state:'preview',fav:['post','trumpet'],role:'Post, errands and the speaking horn',task:'None yet. Pottering about the room while there is no work.'}
+];
+/* spare names for any extra Otterlings, in order */
+const SPARE_NAMES=['Blotter','Plotter','Totter','Potter'];
+const STATE_WORD={preview:'Idle, pottering',asleep:'Asleep',unhired:'Not hired',idle:'Idle',working:'Working',council:'In council'};
+const LOG=[{t:'7 Dec',who:'Holt',msg:'Room built as a preview on the first painting. Significant Otter, Jotter, Spotter and Trotter potter about on their own routes and nap when they like; Kip sleeps. No real tasks are running.'}];
+
+/* cut-out layers: each is a mask over the painting saying which pixels stand in front of an otter */
+const DESKLINE=[[422,632],[888,764],[1000,642]];
+const DEFLINES={desk:DESKLINE,chair:[[585,472],[775,494]],vase:DESKLINE,lamp:DESKLINE,horn:[[1124,895],[1252,882],[1320,842]]};
+const LAYERS=[{id:'desk',name:'Desk',t:'#e0524a'},{id:'chair',name:'Chair',t:'#4a9be0'},{id:'vase',name:'Flower vase',t:'#e8c84a'},{id:'lamp',name:'Lamp',t:'#b45ae6'},{id:'horn',name:'Brass horn',t:'#4ad68a'}];
+
+const svg=document.getElementById('room');
+function otterSVG(page,bow){
+  return `<ellipse cx="0" cy="0" rx="14" ry="5" fill="#000" opacity=".35"/>
+  <g class="bob"><path d="M-8 -6 q-18 4 -22 -6" stroke="#5e3a20" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <ellipse cx="-4" cy="-1" rx="4" ry="2.5" fill="#4a2c16"/><ellipse cx="5" cy="-1" rx="4" ry="2.5" fill="#4a2c16"/>
+  <ellipse cx="0" cy="-16" rx="11" ry="15" fill="#7a4f2e"/><ellipse cx="2" cy="-14" rx="6" ry="10" fill="#e6d2ae"/>
+  <path d="M-10 -24 q10 -6 20 0 l-1 16 q-3 4 -7 2 l-2 -10 l-2 10 q-4 2 -7 -2 z" fill="url(#tweed)" stroke="#4a4626" stroke-width="1"/>
+  ${bow?`<path d="M-6 -26.5 l6 3 l6 -3 l-1 5.5 l-5 -2.3 l-5 2.3 z" fill="${bow}" stroke="#2a1a10" stroke-width=".6"/>`:''}
+  <circle cx="0" cy="-35" r="10.5" fill="#7a4f2e"/><circle cx="-7" cy="-43" r="3" fill="#5e3a20"/><circle cx="6" cy="-44" r="3" fill="#5e3a20"/>
+  <ellipse cx="4" cy="-32" rx="6.5" ry="4.5" fill="#ecdcbc"/><ellipse cx="8" cy="-34" rx="2.3" ry="1.7" fill="#2a1a10"/>
+  <circle cx="1" cy="-38" r="1.6" fill="#1a100a"/><circle cx="7" cy="-38.5" r="1.4" fill="#1a100a"/>
+  ${page?'<g transform="translate(9 -26) rotate(-12)"><rect x="0" y="-8" width="10" height="13" fill="#f6ecd2" stroke="#b8a47a" stroke-width=".8"/><circle cx="5" cy="3" r="1.6" fill="#9a1f24"/></g>':''}
+  <ellipse cx="9" cy="-20" rx="3.5" ry="2.5" fill="#6a4226"/></g>`;
+}
+function kipSVG(){
+  return `<ellipse cx="0" cy="-6" rx="17" ry="9" fill="#7a4f2e"/><path d="M-14 -4 q-6 6 6 6" stroke="#5e3a20" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M-6 -12 q10 -4 18 2 l-2 6 q-8 3 -16 0 z" fill="url(#tweed)"/>
+  <circle cx="11" cy="-8" r="7.5" fill="#7a4f2e"/><ellipse cx="15" cy="-6" rx="4" ry="3" fill="#ecdcbc"/>
+  <path d="M8 -10 q2 2 4 0" stroke="#1a100a" stroke-width="1.3" fill="none"/>
+  <text class="zz" x="16" y="-18" font-family="Spectral" font-size="13" fill="#efe6d2">z</text>`;
+}
+
+/* scene */
+let html=`<defs><pattern id="tweed" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#6e6a3c"/><path d="M0 4L4 0" stroke="#8a8450" stroke-width="1"/></pattern></defs>`;
+html+=`<image href="backdrop.webp" x="0" y="0" width="${IW}" height="${IH}"/><g id="stations">`;
+for(const [k,s] of Object.entries(ST)){const [x,y,rx,ry]=s.hot,p=sx([x,y]);
+  html+=`<g class="station" data-st="${k}" tabindex="0" role="button" aria-label="${esc(s.name)}"><ellipse class="hl" cx="${p[0]}" cy="${p[1]}" rx="${rx*K}" ry="${ry*K}" fill="#efe6d2" fill-opacity=".08" stroke="#c9a24a" stroke-width="3"/></g>`}
+html+=`</g><g id="stack"></g><g id="kip" class="otter" data-o="kip" tabindex="0" role="button" aria-label="Kip, asleep"><g class="mir"><image id="kipimg" class="spr breathe"/><svg class="ws" display="none" overflow="hidden"><image preserveAspectRatio="none"/></svg></g></g><g id="paint"></g><g id="floor"></g><circle id="cursor" r="12" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 3" display="none" pointer-events="none"/>`;
+svg.innerHTML=html;
+const stack=document.getElementById('stack'),kipEl=document.getElementById('kip'),kipImg=document.getElementById('kipimg'),paintG=document.getElementById('paint'),floorG=document.getElementById('floor'),cursorEl=document.getElementById('cursor');
+function mk(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
+const tstEl=mk('g',{id:'tst',class:'otter',opacity:'.92'});tstEl.innerHTML=otterSVG(false);
+let testPos=[...sx([560,445])];
+
+/* layers: mask canvases, the cut image in the svg, and the lowest masked pixel in each column (for depth) */
+for(const L of LAYERS){
+  L.mask=document.createElement('canvas');L.mask.width=IW;L.mask.height=IH;L.ctx=L.mask.getContext('2d',{willReadFrequently:true});
+  L.line=DEFLINES[L.id].map(sx);L.undo=[];
+  L.img=mk('image',{x:0,y:0,width:IW,height:IH,'pointer-events':'none','data-l':L.id});stack.appendChild(L.img);
+  const fo=mk('foreignObject',{x:0,y:0,width:IW,height:IH,'pointer-events':'none'});
+  L.mask.style.cssText=`width:${IW}px;height:${IH}px;opacity:.5;display:block`;fo.appendChild(L.mask);fo.style.display='none';L.fo=fo;paintG.appendChild(fo);
+}
+stack.appendChild(tstEl);
+const bd=new Image();bd.src='backdrop.webp';
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+function tint(L){const c=L.ctx;c.save();c.globalCompositeOperation='source-in';c.fillStyle=L.t;c.fillRect(0,0,IW,IH);c.restore()}
+function setMaskFrom(L,img){L.ctx.clearRect(0,0,IW,IH);L.ctx.drawImage(img,0,0,IW,IH);tint(L)}
+function columns(L){const d=L.ctx.getImageData(0,0,IW,IH).data,raw=new Int16Array(IW);let bottom=-1;
+  for(let x=0;x<IW;x++){let v=-1;for(let y=IH-1;y>=0;y--){if(d[(y*IW+x)*4+3]>100){v=y;break}}raw[x]=v;if(v>bottom)bottom=v}L.bottom=bottom;
+  /* an object's feet decide its depth, not the overhang: take the lowest pixel within a neighbourhood, so a lampshade counts as deep as the lamp's base */
+  const W=110;for(let x=0;x<IW;x++){let m=-1;for(let i=Math.max(0,x-W);i<=Math.min(IW-1,x+W);i++)if(raw[i]>m)m=raw[i];L.col[x]=m}}
+let restackKey='';
+function compose(L){
+  restackKey='';
+  if(!bd.complete||!bd.naturalWidth)return;
+  const c=document.createElement('canvas');c.width=IW;c.height=IH;const x=c.getContext('2d');
+  x.drawImage(bd,0,0,IW,IH);x.globalCompositeOperation='destination-in';x.drawImage(L.mask,0,0);
+  try{c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b);L.img.setAttribute('href',u);if(L.url)URL.revokeObjectURL(L.url);L.url=u},'image/png')}
+  catch(e){status('This view will not let the page cut the picture, so cut-outs show only as tints here.',true)}
+}
+/* depth: each layer has a ground line where it meets the floor at the front; an otter whose feet are above that line is behind it */
+function lineY(L,x){const pts=L.line.slice().sort((a,b)=>a[0]-b[0]);if(x<=pts[0][0])return pts[0][1];
+  for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const a=pts[i-1],b=pts[i],t=(x-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*t}return pts[pts.length-1][1]}
+const lineMax=L=>Math.max(...L.line.map(p=>p[1]));
+function behind(L,x,gy,skip){if(skip&&skip.includes(L.id))return false;return lineY(L,x)>gy+3}
+function restack(){
+  const order=LAYERS.slice().sort((a,b)=>lineMax(a)-lineMax(b));
+  const ents=W.map(w=>({el:w.el,x:w.pos[0],gy:groundYW(w),skip:w.ex&&w.ex.to==='CHR'?['chair']:null}));if(showTest)ents.push({el:tstEl,x:testPos[0],gy:testPos[1]});
+  const seq=[];const placed=new Set();
+  for(const L of order){for(const e of ents){if(!placed.has(e.el)&&behind(L,e.x,e.gy,e.skip)){seq.push(e.el);placed.add(e.el)}}seq.push(L.img)}
+  for(const e of ents)if(!placed.has(e.el))seq.push(e.el);
+  const key=seq.map(e=>e.id||e.getAttribute('data-l')).join(',');
+  if(key===restackKey)return;restackKey=key;for(const e of seq)stack.appendChild(e);
+}
+
+/* Jo's painted otters: one base otter, bow tie recoloured per otter; [width, height, feet x] at 2x, drawn 55 units tall when standing */
+const SPR={"sig_stand": [192, 240, 101.6], "sig_step_front": [194, 226, 131.5], "sig_walk_away": [184, 228, 77.8], "sig_sit": [213, 234, 85.5], "sig_sleep": [218, 162, 95.9], "sig_climb": [194, 238, 79.7], "jot_stand": [182, 240, 92.6], "jot_step_front": [199, 225, 135.1], "jot_walk_away": [196, 227, 75.3], "jot_sit": [216, 233, 89.5], "jot_sleep": [216, 161, 97.1], "jot_climb": [197, 239, 81.9], "spot_stand": [182, 240, 92.6], "spot_step_front": [199, 225, 135.1], "spot_walk_away": [196, 227, 75.3], "spot_sit": [216, 233, 89.5], "spot_sleep": [216, 161, 97.1], "spot_climb": [197, 239, 81.9], "trot_stand": [182, 240, 92.6], "trot_step_front": [199, 225, 135.1], "trot_walk_away": [196, 227, 75.3], "trot_sit": [216, 233, 89.5], "trot_sleep": [216, 161, 97.1], "trot_climb": [197, 239, 81.9], "kip_sleep": [216, 161, 97.1]};
+/* Sprite Cook walk loops (from her step still): [frame width, height, feet x, frames] at 2x, facing right; one loop = WALKCYC units of ground */
+const WALK={"walk_front": {"jot": [199, 225, 116.1, 16], "spot": [199, 225, 116.1, 16], "trot": [199, 225, 116.1, 16], "sig": [200, 226, 112.1, 13]}, "walk_away": {"jot": [202, 227, 65.9, 15], "spot": [202, 227, 65.9, 15], "trot": [202, 227, 65.9, 15], "sig": [185, 228, 62.3, 16]}, "idle_anim": {"jot": [207, 240, 110.1, 24], "spot": [207, 240, 110.1, 24], "trot": [207, 240, 110.1, 24], "sig": [198, 240, 106.3, 24]}, "sleep_anim": {"jot": [209, 161, 93.0, 24], "spot": [209, 161, 93.0, 24], "trot": [209, 161, 93.0, 24], "kip": [209, 161, 93.0, 24], "sig": [210, 161, 90.5, 24]}, "laptop_anim": {"jot": [225, 240, 69.2, 24], "spot": [225, 240, 69.2, 24], "trot": [225, 240, 69.2, 24], "sig": [198, 240, 62.6, 24]}, "book_anim": {"jot": [229, 233, 97.5, 24], "spot": [229, 233, 97.5, 24], "trot": [229, 233, 97.5, 24], "sig": [220, 233, 89.7, 24]}, "climb_anim": {"jot": [202, 239, 88.3, 24], "spot": [202, 239, 88.3, 24], "trot": [202, 239, 88.3, 24], "sig": [203, 239, 91.8, 24]}, "talk_anim": {"sig": [220, 240, 140.3, 24], "jot": [221, 240, 141.8, 24], "spot": [221, 240, 141.8, 24], "trot": [221, 240, 141.8, 24]}},WALKFACE={talk_anim:"L",walk_front:"R",walk_away:"L",climb_anim:"R",idle_anim:"L",sleep_anim:"L",laptop_anim:"R",book_anim:"L"},WALKCYC=0.6*55*225/240;
+/* frame ranges in each action sheet (start, end exclusive); "base" covers Jotter, Spotter, Trotter and Kip */
+const SEG={climb_anim:{base:{loop:[3,12]},sig:{loop:[6,15]}},sleep_anim:{base:{loop:[0,23]},sig:{loop:[0,23]}},idle_anim:{base:{once:[0,24]},sig:{once:[0,24]}},
+  laptop_anim:{base:{loop:[3,10],close:[10,24]},sig:{loop:[0,12],close:[12,24]}},book_anim:{base:{open:[0,5],loop:[5,16],close:[16,24]},sig:{open:[0,8],loop:[8,14],close:[14,24]}}};
+const AFPS=9;
+/* size matching between sheets (Jo, 7 Dec): ladder ones read about 10% small, sleeping ones about 10% large */
+const VSCALE={climb_anim:1.1,sleep_anim:0.9};
+const segOf=(v,k)=>(SEG[v]||{})[k==='sig'?'sig':'base'];
+const segLen=g=>g?(g[1]-g[0])/AFPS:0;
+const SPRU=55/240,BASEFACE={stand:'L',step_front:'R',walk_away:'L',sit:'L',sleep:'L',climb:'R'};
+/* ✎ MAKE IT YOURS: which sprite file prefix each animal uses: sprites/<key>_<pose>.webp (see README) */
+const SKEY={sig:'sig',s3:'jot',s4:'spot',s5:'trot',kip:'kip'};
+for(const k in SPR){const i=new Image();i.src='sprites/'+k+'.webp'}
+for(const v in WALK)for(const k in WALK[v]){const i=new Image();i.src='sprites/'+k+'_'+v+'.webp'}
+sprite(kipImg,'kip_sleep','L',true);
+const kipW={el:kipEl,img:kipImg};
+function walkFrame(w,key,face,v,fi){const m=WALK[v][key],sv=w.el.querySelector('.ws'),im=sv.firstChild;
+  if(sv.dataset.k!==key+v){sv.dataset.k=key+v;const u=SPRU*(VSCALE[v]||1);im.setAttribute('href','sprites/'+key+'_'+v+'.webp');im.setAttribute('width',m[0]*m[3]);im.setAttribute('height',m[1]);
+    sv.setAttribute('x',-m[2]*u);sv.setAttribute('y',-m[1]*u);sv.setAttribute('width',m[0]*u);sv.setAttribute('height',m[1]*u)}
+  const f=fi!=null?fi:Math.floor((w.ph||0)*m[3])%m[3];sv.setAttribute('viewBox',`${f*m[0]} 0 ${m[0]} ${m[1]}`);
+  sv.parentNode.setAttribute('transform',face===WALKFACE[v]?'':'scale(-1 1)');sv.setAttribute('display','');w.img.setAttribute('display','none');w.el.classList.add('sheet')}
+function sprite(img,key,face,breathe){const m=SPR[key];if(!m)return;
+  if(img.dataset.k!==key){img.dataset.k=key;img.setAttribute('href','sprites/'+key+'.webp');img.setAttribute('width',m[0]*SPRU);img.setAttribute('height',m[1]*SPRU);img.setAttribute('x',-m[2]*SPRU);img.setAttribute('y',-m[1]*SPRU)}
+  const pose=key.slice(key.indexOf('_')+1),mir=face!==BASEFACE[pose];img.parentNode.setAttribute('transform',mir?'scale(-1 1)':'');img.classList.toggle('breathe',!!breathe)}
+/* ---------- sound: a music-box loop and soft room sounds, all made in the browser; off until asked for ---------- */
+const Sound=(()=>{let ctx=null,master=null,musicG=null,sfxG=null,on=false,nextT=0,step=0,typeT=0,climbT=0,snoreT=2,timer=null;
+  const BPM=66,SPB=60/BPM/2;  /* eighth notes */
+  /* D dorian, a slow lilting tune in two phrases; 0 = rest */
+  const D=n=>293.66*Math.pow(2,n/12);
+  const TUNE=[0,null,7,null,9,null,7,5, 3,null,5,7,null,null,0,null, 0,null,7,null,10,9,7,null, 5,7,3,null,0,null,null,null,
+              12,null,10,9,7,null,9,null, 7,5,3,null,5,null,null,null, 3,5,7,null,9,7,5,3, 0,null,2,3,0,null,null,null];
+  const BASS=[-12,-5,-9,-7, -12,-5,-14,-12];  /* one per bar */
+  function init(){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.55;master.connect(ctx.destination);
+    musicG=ctx.createGain();musicG.gain.value=.32;musicG.connect(master);sfxG=ctx.createGain();sfxG.gain.value=.5;sfxG.connect(master);
+    const len=ctx.sampleRate*1.2,b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;noiseBuf=b}
+  let noiseBuf=null;const BUF={},LOOP={};let pref='track';try{pref=localStorage.getItem('holt_music')||'track'}catch(e){}
+  /* real recordings, if present in sfx/: each replaces its hand-made stand-in */
+  const FILES=['music','typing','close','page','ladder','snore','bell','murmur','steps'];
+  function loadFiles(){for(const n of FILES)fetch('sfx/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(a=>ctx.decodeAudioData(a)).then(b=>{BUF[n]=b;window.__holtSfx=Object.keys(BUF);if(n==='music'&&on&&pref==='track')startMusic()}).catch(()=>{})}
+  function play(n,vol,rate){const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=BUF[n];src.playbackRate.value=rate||1;g.gain.value=vol;src.connect(g).connect(sfxG);src.start();return src}
+  function loopOn(n,want,vol){const L=LOOP[n];if(want&&BUF[n]&&!L){const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=BUF[n];src.loop=true;g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(vol,ctx.currentTime+.3);src.connect(g).connect(sfxG);src.start(0,Math.random()*BUF[n].duration);LOOP[n]={src,g}}
+    else if(!want&&L){L.g.gain.linearRampToValueAtTime(0,ctx.currentTime+.4);L.src.stop(ctx.currentTime+.45);delete LOOP[n]}}
+  let musicSrc=null;
+  function startMusic(){if(musicSrc||!BUF.music)return;musicSrc=ctx.createBufferSource();musicSrc.buffer=BUF.music;musicSrc.loop=true;const g=ctx.createGain();g.gain.value=.5;musicSrc.connect(g).connect(musicG);musicSrc.start()}
+  function bell(f,t,vol,dec){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*4.02;
+    const g2=ctx.createGain();g2.gain.value=.18;o2.connect(g2).connect(g);o.connect(g);g.connect(musicG);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+dec);o.start(t);o2.start(t);o.stop(t+dec+.05);o2.stop(t+dec+.05)}
+  function pad(f,t,dur){const o=ctx.createOscillator(),f1=ctx.createBiquadFilter(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;f1.type='lowpass';f1.frequency.value=500;
+    o.connect(f1).connect(g).connect(musicG);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+dur*.3);g.gain.linearRampToValueAtTime(0,t+dur);o.start(t);o.stop(t+dur+.05)}
+  function schedule(){if(BUF.music&&pref==='track'){startMusic();nextT=ctx.currentTime+.3;return}while(nextT<ctx.currentTime+.25){const n=TUNE[step%TUNE.length];
+      if(n!==null&&n!==undefined)bell(D(n),nextT,.16,1.6);
+      if(step%8===0)pad(D(BASS[(step/8)%BASS.length]),nextT,SPB*8.2);
+      nextT+=SPB;step++}}
+  function noise(t,dur,freq,q,vol,type){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseBuf;f.type=type||'bandpass';f.frequency.value=freq;f.Q.value=q;
+    s.connect(f).connect(g).connect(sfxG);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.01,dur/3));g.gain.exponentialRampToValueAtTime(.0005,t+dur);s.start(t,Math.random()*.5);s.stop(t+dur+.02)}
+  function knock(t,f,vol){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.6,t+.08);o.connect(g).connect(sfxG);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+.12);o.start(t);o.stop(t+.15)}
+  const S={
+    page(){if(BUF.page)return play('page',.7,.95+Math.random()*.1);const t=ctx.currentTime;noise(t,.18,2200,1.2,.12);noise(t+.12,.22,1500,1,.09)},
+    close(){if(BUF.close)return play('close',.7);const t=ctx.currentTime;knock(t,180,.12);noise(t,.06,900,2,.06)},
+    bell(){if(BUF.bell)return play('bell',.55);const t=ctx.currentTime;[0,7,12].forEach((n,i)=>bell(D(n+12),t+i*.18,.14,2.2))},
+  };
+  function tick(dt,st){if(!on)return;const t=ctx.currentTime;
+    /* one featured sound at a time, so they never pile in together: council, then whoever is busy (the one already playing keeps the floor), then footsteps */
+    let lead=null;if(st.council)lead='murmur';else{const cand=[st.typers&&'typing',st.climbers&&'ladder'].filter(Boolean);lead=cand.find(n=>LOOP[n])||cand[0]||(st.walkers>0?'steps':null)}
+    loopOn('typing',lead==='typing',.45);loopOn('ladder',lead==='ladder',.5);loopOn('murmur',lead==='murmur',.35);loopOn('steps',lead==='steps',.1+.03*Math.min(3,st.walkers));
+    if(BUF.typing)st={...st,typers:0};if(BUF.ladder)st={...st,climbers:0};
+    if(BUF.snore){snoreT-=dt;if(snoreT<=0){if(!lead||lead==='steps'||st.nappers)play('snore',st.nappers?.3:.14,.9+Math.random()*.2);snoreT=st.nappers?7+Math.random()*4:14+Math.random()*8}st={...st,snoreDone:1}}
+    typeT-=dt;if(st.typers&&typeT<=0){for(let i=0;i<st.typers;i++)noise(t+Math.random()*.05,.03,3200+Math.random()*1500,4,.05);typeT=.09+Math.random()*.16}
+    climbT-=dt;if(st.climbers&&climbT<=0){knock(t,240+Math.random()*40,.07);climbT=.42}
+    if(!st.snoreDone){snoreT-=dt;}if(!st.snoreDone&&snoreT<=0){const n=st.nappers;noise(t,1.3,260,.8,.025*(n?1.6:1),'lowpass');snoreT=n?3.2:6.5}}  /* Kip is always asleep, so there is always a faint snore */
+  function setOn(v){on=v;if(on){if(!ctx){init();loadFiles()}ctx.resume();nextT=ctx.currentTime+.1;if(!timer)timer=setInterval(()=>{if(on)schedule()},100)}else if(ctx){ctx.suspend()}}
+  function test(n){if(!on)return;if(BUF[n]){const src=play(n,n==='music'?.8:1);if(n==='music')setTimeout(()=>{try{src.stop()}catch(e){}},8000)}}
+  function setMusic(p){pref=p;try{localStorage.setItem('holt_music',p)}catch(e){}if(musicSrc&&p!=='track'){try{musicSrc.stop()}catch(e){}musicSrc=null}if(ctx){nextT=ctx.currentTime+.1}}
+  return {setOn,tick,test,files:FILES,setMusic,get music(){return pref},sfx:n=>{if(on&&S[n])S[n]()},get on(){return on}};
+})();
+{const box=document.querySelector('#sndchk .sndlist');for(const n of Sound.files){const b=document.createElement('button');b.className='btn';b.textContent=n==='close'?'laptop shut':n==='music'?'music (8 s)':n;b.onclick=()=>{if(!Sound.on)document.getElementById('soundbtn').click();setTimeout(()=>Sound.test(n),Sound.files&&window.__holtSfx&&window.__holtSfx.includes(n)?0:900)};box.appendChild(b)}}
+{const mb=document.getElementById('musicbtn');const lab=()=>mb.textContent='Music: '+(Sound.music==='track'?'track':'music box');lab();mb.onclick=()=>{Sound.setMusic(Sound.music==='track'?'box':'track');lab()}}
+document.getElementById('soundbtn').onclick=e=>{Sound.setOn(!Sound.on);e.target.textContent='Sound: '+(Sound.on?'on':'off');e.target.setAttribute('aria-pressed',Sound.on)};
+
+/* walkers: every awake Otterling potters on its own, by its own way round, and naps when it likes */
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+/* ✎ MAKE IT YOURS: which stations animals wander to, and the special climb/sit stations (see README) */
+const ROUTE=['reading','chair','filing','post','desk','intray','trumpet','calendar'];
+/* excursions off the floor: up the ladder, or a hop into the chair; depth stays with the floor spot they started from */
+const EX={reading:{to:'LT',foot:'B1',msg:'reading on the ladder',log:'climbed the ladder to read',cls:'climbing',sp:55,stay:4.5},chair:{to:'CHR',foot:'B3',msg:'a sit in the chair',log:'sat in the chair for a bit',cls:'sitting',sp:70,stay:6}};
+const EXLOCK={LT:null,CHR:null};
+const W=[];let mode='roam',councilHold=0;
+const TURN=3.2;let COUNCIL_T=1;  /* in session each otter takes a turn to speak, Significant Otter first: he chairs */
+function mkWalker(o,start){
+  const el=mk('g',{id:o.id,class:'otter','data-o':o.id,tabindex:'0',role:'button','aria-label':o.name});
+  el.innerHTML=`<ellipse class="shadow" cx="0" cy="0" rx="13" ry="4.5" fill="#000" opacity=".3"/><g class="bob"><g class="mir"><image class="spr" preserveAspectRatio="none"/><svg class="ws" display="none" overflow="hidden"><image preserveAspectRatio="none"/></svg></g></g><g class="say" opacity="0"><rect x="-60" y="-78" width="120" height="20" rx="10" fill="#2a1b11" stroke="#d9a845"/><text x="0" y="-64" text-anchor="middle" font-size="12" fill="#efe6d2" font-family="Nunito Sans"></text></g>`;
+  stack.appendChild(el);
+  const w={o,el,img:el.querySelector('.spr'),shadow:el.querySelector('.shadow'),face:Math.random()<.5?'L':'R',wt:0,up:false,at:start,pos:[...N[start]],path:[],paused:rnd(.5,4),ex:null,mode:'roam',target:null,sp:rnd(80,110),jit:rnd(10,22),sayT:0,nap:0};
+  W.push(w);return w}
+const groundYW=w=>w.ex?(w.ex.to==='CHR'?Math.max(N.CHR[1],N[w.ex.foot][1]):N[w.ex.foot][1]):w.pos[1];
+function sayW(w,t,secs){const g=w.el.querySelector('.say'),tx=g.querySelector('text'),b=g.querySelector('rect');
+  if(!t){g.setAttribute('opacity',0);w.sayT=0;return}tx.textContent=t;const wd=tx.getComputedTextLength()+22;b.setAttribute('width',wd);b.setAttribute('x',-wd/2);g.setAttribute('opacity',1);w.sayT=secs||0}
+const jitter=(p,j)=>[p[0]+rnd(-j,j),p[1]+rnd(-j*.6,j*.6)];
+/* a nudged spot must stay on the same side of every ground line as the point it came from */
+function keepSide(o,p){for(const L of LAYERS)if(!behind(L,o[0],o[1])&&behind(L,p[0],p[1]))p[1]=lineY(L,p[0])+5;return p}
+/* a straight step between two spots in front of a layer can still cut behind a corner of its ground line; add a stop just in front of that corner */
+function safePath(start,steps){const out=[];let a=start;
+  for(const st of steps){const b=st.p,add=[];
+    for(const L of LAYERS){if(behind(L,a[0],a[1])||behind(L,b[0],b[1]))continue;
+      for(const v of L.line){const lo=Math.min(a[0],b[0]),hi=Math.max(a[0],b[0]);if(v[0]<=lo||v[0]>=hi)continue;
+        const t=(v[0]-a[0])/(b[0]-a[0]),y=a[1]+(b[1]-a[1])*t;if(behind(L,v[0],y))add.push({t,p:[v[0],lineY(L,v[0])+6]})}}
+    add.sort((x,y)=>x.t-y.t);for(const q of add)out.push({p:q.p});out.push(st);a=b}
+  return out}
+/* each walk weighs the paths a little differently, so two otters going the same way often go round opposite sides */
+function walkTo(w,node,endJ){const wt={};const wf=(a,b)=>{const k=a<b?a+'|'+b:b+'|'+a;return wt[k]??(wt[k]=dist(a,b)*rnd(1,1.7))};
+  const r=ADJ[w.at]&&ADJ[node]?route(w.at,node,wf):[];w.path=safePath(w.pos,r.map((n,i)=>({n,p:keepSide(N[n],jitter(N[n],i===r.length-1?endJ:w.jit))})));sayW(w,'');
+  if(w.path.length)w.el.classList.add('walking');else arriveW(w)}
+function startNap(w,secs,why){if(w.job)return;w.nap=secs;w.el.classList.remove('walking','climbing');sayW(w,'');w.o.nap=true;if(why)addLog(w.o.name,why)}
+function wake(w){w.nap=0;w.o.nap=false;if(w.path.length)w.el.classList.add('walking');else if(w.paused<=0)w.paused=rnd(.4,1.2)}
+function pickNext(w){
+  if(w.job){const k=w.job.station;w.target=k;
+    if(EX[k]){const L=EXLOCK[EX[k].to];if(L&&L!==w){w.target=null;return walkTo(w,ST[k].node==='B1'?pick(Object.keys(ADJ)):ST[k].node,w.jit)}EXLOCK[EX[k].to]=w}
+    return walkTo(w,ST[k].node,EX[k]?0:6)}
+  if(Math.random()<.25){const ks=Object.keys(ADJ).filter(k=>k!==w.at);if(ks.length){w.target=null;return walkTo(w,pick(ks),w.jit)}}
+  const taken=new Set(W.filter(x=>x!==w).map(x=>x.target));
+  let opts=ROUTE.filter(k=>k!==w.o.station&&!taken.has(k)&&!(EX[k]&&EXLOCK[EX[k].to]));
+  if(!opts.length)opts=ROUTE.filter(k=>k!==w.o.station&&!EX[k]);
+  const fav=opts.filter(k=>(w.o.fav||[]).includes(k));const k=fav.length&&Math.random()<.5?pick(fav):pick(opts);w.target=k;if(EX[k])EXLOCK[EX[k].to]=w;walkTo(w,ST[k].node,EX[k]?0:w.jit*.5)}
+function arriveW(w){
+  w.el.classList.remove('walking','climbing');
+  if(w.ex&&w.ex.stage==='out'){w.ex.stage='there';if(w.ex.cls==='sitting')w.el.classList.add('sitting');sayW(w,w.ex.msg,3);w.paused=w.ex.stay*rnd(.8,1.6)*(w.job?3:1);
+    if(Math.random()<.3&&w.ex.cls==='sitting')startNap(w,rnd(8,14),'nodded off in the chair.');return}
+  if(w.ex&&w.ex.stage==='back'){if(EXLOCK[w.ex.to]===w)EXLOCK[w.ex.to]=null;w.ex=null;if(w.mode==='council')return councilGo(w);w.paused=rnd(.5,1.5);return}
+  if(w.mode==='council'){w.inCouncil=true;w.face=w.pos[0]>N.C[0]?'L':'R';checkCouncil();return}
+  if(w.target){w.o.station=w.target;
+    if(EX[w.target]&&EXLOCK[EX[w.target].to]===w){w.ex={...EX[w.target],stage:'out'};w.path=[{p:N[w.ex.to]}];w.el.classList.add(w.ex.cls==='climbing'?'climbing':'walking');return}}
+  if(!w.job&&Math.random()<.1){startNap(w,rnd(8,16),'curled up for a nap'+(w.target?' by the '+ST[w.target].name.toLowerCase():'')+'.');w.paused=.01;return}
+  const onJob=w.job&&w.target===w.job.station;w.paused=onJob?rnd(10,18):rnd(2.5,7);if(w.target&&!onJob&&Math.random()<.5)sayW(w,ST[w.target].name.toLowerCase(),2.5);
+  const k=SKEY[w.o.id],has=v=>WALK[v]&&WALK[v][k];
+  if(w.target==='desk'&&has('laptop_anim')){w.paused=onJob?rnd(14,22):rnd(7,12);w.act={v:'laptop_anim',t:0,dur:w.paused}}
+  else if(w.target==='filing'&&has('book_anim')){w.paused=onJob?rnd(14,22):rnd(7,12);w.act={v:'book_anim',t:0,dur:w.paused};Sound.sfx('page')}
+  else if(has('idle_anim')&&Math.random()<(onJob?.35:.75)){w.paused=Math.max(w.paused,3.2);w.act={v:'idle_anim',t:0,dur:24/AFPS}}}
+function nextW(w){
+  if(w.ex&&w.ex.stage==='there'){w.ex.stage='back';w.el.classList.remove('sitting');w.path=[{n:w.ex.foot,p:[...N[w.ex.foot]]}];w.el.classList.add(w.ex.cls==='climbing'?'climbing':'walking');sayW(w,'');return}
+  if(w.mode==='roam')pickNext(w)}
+function councilGo(w){w.mode='council';w.inCouncil=false;w.target='rug';for(const k in EXLOCK)if(EXLOCK[k]===w&&!w.ex)EXLOCK[k]=null;
+  if(w.nap)wake(w);
+  if(w.ex){if(w.ex.stage!=='back'){w.ex.stage='back';w.el.classList.remove('sitting');w.path=[{n:w.ex.foot,p:[...N[w.ex.foot]]}];w.el.classList.add(w.ex.cls==='climbing'?'climbing':'walking')}return}
+  const i=W.indexOf(w),n=W.length,u=n>1?i/(n-1)*2-1:0;  /* a shallow arc, side by side, so nobody stands on anybody's head */
+  const ring=[N.C[0]+u*Math.min(150,48*(n-1)),N.C[1]+18-28*(1-u*u)];if(w.at==='C'){w.path=[{p:ring}];w.el.classList.add('walking');return}walkTo(w,'C',0);if(w.path.length)w.path[w.path.length-1].p=ring}
+function checkCouncil(){if(mode==='council'&&W.every(w=>w.inCouncil)){Sound.sfx('bell');COUNCIL_T=W.length*TURN+1;mode='session';councilHold=COUNCIL_T;addLog('Holt','The Otter Council is in session. Kip sleeps through it.')}}
+function endCouncil(){mode='roam';document.getElementById('banner').classList.remove('on');addLog('Holt','The council rises. Everyone wanders off again.');
+  for(const w of W){w.mode='roam';w.inCouncil=false;w.target=null;w.o.station='rug';w.o.state=w.job?'working':'preview';w.paused=rnd(.3,2.5)}render()}
+let last=performance.now();
+const scl=g=>1.9+0.5*((g/K-430)/500);
+function stepW(w,dt){
+  w.clock=(w.clock||0)+dt;if(w.act){const pt=w.act.t;w.act.t+=dt;{const G=segOf(w.act.v,SKEY[w.o.id]);if(G&&G.close){const c=w.act.dur-segLen(G.close)+segLen(G.close)*.55;if(pt<c&&w.act.t>=c)Sound.sfx(w.act.v==='book_anim'?'page':'close')}}if(w.act.t>=w.act.dur||w.path.length||w.nap||w.mode==='council')w.act=null}
+  if(w.sayT>0){w.sayT-=dt;if(w.sayT<=0)sayW(w,'')}
+  if(w.nap>0){w.nap-=dt;if(w.nap<=0)wake(w)}
+  else if(w.path.length){const st=w.path[0],tgt=st.p,dx=tgt[0]-w.pos[0],dy=tgt[1]-w.pos[1],d=Math.hypot(dx,dy),sp=(w.ex?w.ex.sp:w.sp)*dt;
+    if(d<=sp){w.pos=[tgt[0],tgt[1]];if(st.n)w.at=st.n;w.path.shift();
+      if(!w.path.length)arriveW(w);else if(st.n&&w.mode==='roam'&&!w.ex&&Math.random()<.025)startNap(w,rnd(5,10),'stopped for a nap halfway across the room.')}
+    else{w.pos[0]+=dx/d*sp;w.pos[1]+=dy/d*sp;if(Math.abs(dx)>.5)w.face=dx<0?'L':'R';w.ph=(w.ph||0)+sp/(WALKCYC*scl(groundYW(w)));w.up=dy<0&&Math.abs(dy)>.35*Math.abs(dx);w.wt+=dt}}
+  else if(w.paused>0){w.paused-=dt;if(w.paused<=0)nextW(w)}
+  const k=SKEY[w.o.id];let pose='stand',face=w.face;
+  if(w.nap)pose='sleep';
+  else if(w.ex&&w.ex.cls==='climbing')pose='climb',face='R';
+  else if(w.ex&&w.ex.stage==='there')pose='sit';
+  else if(w.mode==='council'&&w.inCouncil)pose='sit';
+  else if(w.path.length)pose=w.up?'walk_away':(Math.floor(w.wt/.2)%2?'step_front':'stand');
+  const has=v=>WALK[v]&&WALK[v][k];let sv=null,fi=null;
+  const spk=mode==='session'?W[Math.min(W.length-1,Math.floor((COUNCIL_T-councilHold)/TURN))]:null;
+  if(spk===w&&w.inCouncil&&has('talk_anim')){const n=WALK.talk_anim[k][3],c=Math.floor(w.clock*AFPS)%(2*n-2);sv='talk_anim';fi=c<n?c:2*n-2-c}
+  else   if(w.nap&&has('sleep_anim')){const g=segOf('sleep_anim',k).loop;sv='sleep_anim';fi=g[0]+Math.floor(w.clock*AFPS*.8)%(g[1]-g[0])}
+  else if(w.ex&&w.ex.cls==='climbing'&&has('climb_anim')){const g=segOf('climb_anim',k).loop;sv='climb_anim';face='R';fi=w.path.length?g[0]+Math.floor(w.clock*AFPS*1.3)%(g[1]-g[0]):g[0]}
+  else if(w.act&&!w.path.length&&has(w.act.v)){const G=segOf(w.act.v,k),t=w.act.t,cd=segLen(G.close),od=segLen(G.open);sv=w.act.v;
+    if(G.once)fi=Math.min(G.once[1]-1,G.once[0]+Math.floor(t*AFPS));
+    else if(G.open&&t<od)fi=G.open[0]+Math.floor(t*AFPS);
+    else if(G.close&&t>w.act.dur-cd)fi=Math.min(G.close[1]-1,G.close[0]+Math.floor((t-(w.act.dur-cd))*AFPS));
+    else fi=G.loop[0]+Math.floor((t-od)*AFPS)%(G.loop[1]-G.loop[0])}
+  else{const wv=w.up?'walk_away':'walk_front';if(has(wv)&&w.path.length&&!(w.ex&&w.ex.stage==='there'))sv=wv}
+  w.el.classList.toggle('anim',!!sv);
+  if(sv){walkFrame(w,k,face,sv,fi);if(fi!=null)w.el.classList.remove('sheet')}
+  else{w.el.classList.remove('sheet');w.el.querySelector('.ws').setAttribute('display','none');w.img.setAttribute('display','');sprite(w.img,k+'_'+pose,face,pose==='sleep')}w.shadow.setAttribute('display',pose==='climb'?'none':'');
+  w.el.setAttribute('transform',`translate(${w.pos[0].toFixed(1)} ${w.pos[1].toFixed(1)}) scale(${scl(groundYW(w)).toFixed(2)})`)}
+const appEl=document.getElementById('app');
+function tick(t){appEl.classList.toggle('insession',mode!=='roam');
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  for(const w of W)stepW(w,dt);
+  Sound.tick(dt,{typers:W.filter(w=>w.act&&w.act.v==='laptop_anim'&&w.act.t<w.act.dur-segLen(segOf('laptop_anim',SKEY[w.o.id]).close)).length,
+    climbers:W.filter(w=>w.ex&&w.ex.cls==='climbing'&&w.path.length).length,nappers:W.filter(w=>w.nap).length,
+    council:mode==='session',walkers:W.filter(w=>w.path.length&&!w.nap&&!(w.ex&&w.ex.cls==='climbing')).length});
+  if(mode==='session'){councilHold-=dt;if(councilHold<=0)endCouncil()}
+  tstEl.setAttribute('transform',`translate(${testPos[0].toFixed(1)} ${testPos[1].toFixed(1)}) scale(${scl(testPos[1]).toFixed(2)})`);
+  if(WALK.sleep_anim&&WALK.sleep_anim.kip){const g=SEG.sleep_anim.base.loop;kipW.clock=t/1000;walkFrame(kipW,'kip','L','sleep_anim',g[0]+Math.floor(kipW.clock*AFPS*.6)%(g[1]-g[0]))}
+  kipEl.setAttribute('transform',`translate(${N.KIP[0].toFixed(1)} ${(N.KIP[1]+5).toFixed(1)}) scale(1.45)`);
+  restack();
+  if(card.dataset.o&&card.dataset.o!=='kip'){const w=W.find(w=>w.o.id===card.dataset.o);if(w)placeCard(w.el)}
+  requestAnimationFrame(tick);
+}
+const STARTS=['F1','C','L1','R2'];
+OT.filter(o=>o.state==='preview').forEach((o,i)=>mkWalker(o,STARTS[i%STARTS.length]));
+
+/* panels */
+const card=document.getElementById('card'),cb=document.getElementById('cardbody');
+function placeCard(target){const r=target.getBoundingClientRect(),st=document.getElementById('stage').getBoundingClientRect();
+  let x=r.right-st.left+12,y=r.top-st.top-20;if(x+260>st.width)x=r.left-st.left-262;x=Math.max(8,x);y=Math.max(8,Math.min(y,st.height-card.offsetHeight-8));
+  card.style.left=x+'px';card.style.top=y+'px'}
+function openOtter(id,target){const o=OT.find(o=>o.id===id);card.dataset.o=id;
+  cb.innerHTML=`<div class="head">${cameo(o)}<div><h3>${esc(o.name)}</h3><div class="role">${o.nap?'Napping':esc(STATE_WORD[o.state])}</div></div></div><dl>${o.role?`<dt>Usual work</dt><dd>${esc(o.role)}</dd>`:''}<dt>Station</dt><dd>${o.station?esc(ST[o.station].name):'None'}</dd><dt>Task</dt><dd>${esc(o.task)}</dd><dt>Since</dt><dd>${o.since?esc(o.since):'Today'}</dd></dl>`;
+  card.classList.add('on');placeCard(target||document.getElementById(id))}
+function openStation(k,target){const s=ST[k];card.dataset.o='';const here=OT.filter(o=>o.station===k&&o.state!=='unhired').map(o=>o.name);
+  cb.innerHTML=`<h3>${esc(s.name)}</h3><div class="role">${esc(s.job)}</div><dl><dt>Here now</dt><dd>${here.length?esc(here.join(', ')):'Nobody'}</dd></dl>`;
+  card.classList.add('on');placeCard(target)}
+const closeCard=()=>{card.classList.remove('on');card.dataset.o=''};
+document.getElementById('cardx').onclick=closeCard;
+svg.addEventListener('click',e=>{if(editing)return;const o=e.target.closest('.otter'),s=e.target.closest('.station');
+  if(o&&o.dataset.o)openOtter(o.dataset.o,o);else if(s)openStation(s.dataset.st,s);else closeCard()});
+svg.addEventListener('keydown',e=>{if(editing||(e.key!=='Enter'&&e.key!==' '))return;const o=e.target.closest('.otter'),s=e.target.closest('.station');if(o&&o.dataset.o){e.preventDefault();openOtter(o.dataset.o,o)}else if(s){e.preventDefault();openStation(s.dataset.st,s)}});
+
+let tab='tasks',folded=false;
+const cameo=o=>`<span class="cameo${o.id==='kip'?' kip':''}" aria-hidden="true" style="--c:${o.c};--hx:${o.id==='sig'?.333:.321};--img:url(sprites/${SKEY[o.id]}_${o.id==='kip'?'sleep':'stand'}.webp)"></span>`;
+function render(){
+  document.getElementById('dots').innerHTML=OT.filter(o=>o.state!=='unhired').map(o=>`<span style="--c:${o.c}">${esc(o.name)}: ${esc(STATE_WORD[o.state])}</span>`).join('')+(OT.some(o=>o.state==="unhired")?`<span style="--c:#4a5a50">${OT.filter(o=>o.state==="unhired").length} seats empty</span>`:"");
+  document.getElementById('roster').innerHTML=OT.map(o=>`<button class="slot st-${o.nap?'asleep':esc(o.state)}" data-o="${o.id}" ${o.state==='unhired'?'disabled':''} style="--c:${o.c}">${cameo(o)}<span><strong>${esc(o.name)}</strong><small>${esc(STATE_WORD[o.state])}${o.station&&o.state!=='unhired'?' · '+esc(ST[o.station].name):''}</small></span><i class="lamp" aria-hidden="true"></i></button>`).join('');
+  document.getElementById('legend').innerHTML=Object.values(ST).map(s=>`<div><strong style="color:var(--ink);font-weight:600">${esc(s.name)}</strong>: ${esc(s.job)}</div>`).join('');
+  const pane=document.getElementById('pane');
+  if(tab==='tasks'){const act=JOBS.filter(j=>!j.ended),done=JOBS.filter(j=>j.ended).slice(-6).reverse();
+    const row=(j,live)=>{const w=otterName(j),st=ST[jobStation(j)];return `<div class="row"><time>${esc(fmtT(live?j.started:j.ended))}</time><b>${esc(w)}</b><span>${esc(j.task)}${st?' · '+esc(st.name):''}${live&&jobAge(j)>=STALE_H?' · <em>no word back for over '+STALE_H+' hours</em>':''}${!live&&j.result?' · '+esc(j.result):''}</span></div>`};
+    pane.innerHTML=(act.length?`<div class="sub">On the job now</div>`+act.slice().reverse().map(j=>row(j,true)).join(''):`<div class="empty">No Otterlings are out on a job. When I send helpers off to work, each task shows here with who took it and when.</div>`)
+      +(done.length?`<div class="sub">Finished</div>`+done.map(j=>row(j,false)).join(''):'')}
+  else if(tab==='sched'){pane.innerHTML=CRONS.length?CRONS.map(c=>`<div class="row"><time>${esc(c.when||'')}</time><b>${esc(c.name||'')}</b><span>${esc(c.what||'')}</span></div>`).join(''):`<div class="empty">Nothing is scheduled.</div>`}
+  else pane.innerHTML=LOG.slice().reverse().map(l=>`<div class="row${l.nw&&Date.now()-l.nw<2500?' fresh':''}"><time>${esc(l.t)}</time><b>${esc(l.who)}</b><span>${esc(l.msg)}</span></div>`).join('');
+}
+function addLog(who,msg){LOG.push({t:now(),who,msg,nw:Date.now()});if(LOG.length>60)LOG.splice(1,1);if(tab==='log')render()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));render()});
+document.getElementById('fold').onclick=e=>{folded=!folded;document.getElementById('drawer').classList.toggle('shut',folded);e.target.textContent=folded?'Open':'Fold away';e.target.setAttribute('aria-expanded',!folded)};
+document.getElementById('roster').addEventListener('click',e=>{const b=e.target.closest('.slot');if(b&&!b.disabled)openOtter(b.dataset.o)});
+document.getElementById('council').onclick=()=>{if(mode!=='roam')return;mode='council';
+  document.getElementById('banner').classList.add('on');addLog('Holt','Otter Council called. Everyone heads for the rug.');for(const w of W){w.o.state='council';w.paused=0;councilGo(w)}
+  /* everyone answers the call, each with their own line */
+  const lines=w=>w.o.id==='sig'?pick(['Order, order!','Coming, coming!','To the rug, everyone!']):pick(['On my waddle!','Be right otter!','Shore thing!','Otterly on my way!','Whisker-quick!','Coming, paws first!']);
+  W.forEach((w,i)=>setTimeout(()=>sayW(w,lines(w),2.6),250+i*450));render()};
+
+/* ---------- room editor ---------- */
+const app=document.getElementById('app');
+let editing=false,emode='cut',tool='add',cur=LAYERS[0],size=24,showTest=false,view={x:0,y:0,w:IW,h:IH};
+const pundo=[];
+function setView(){view.w=Math.max(IW/8,Math.min(IW,view.w));view.h=view.w*IH/IW;view.x=Math.max(-view.w*.25,Math.min(IW-view.w*.75,view.x));view.y=Math.max(-view.h*.25,Math.min(IH-view.h*.75,view.y));
+  svg.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);if(editing&&emode==='points')drawHandles();cursorEl.setAttribute('stroke-width',1.5*view.w/IW)}
+function toImg(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return [q.x,q.y]}
+function zoomAt(f,cx,cy){const nw=Math.max(IW/8,Math.min(IW,view.w/f)),r=nw/view.w;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.w=nw;setView()}
+document.getElementById('zin').onclick=()=>zoomAt(1.4,view.x+view.w/2,view.y+view.h/2);
+document.getElementById('zout').onclick=()=>zoomAt(1/1.4,view.x+view.w/2,view.y+view.h/2);
+document.getElementById('zfit').onclick=()=>{view={x:0,y:0,w:IW,h:IH};setView()};
+svg.addEventListener('wheel',e=>{if(!editing)return;e.preventDefault();const [x,y]=toImg(e);zoomAt(e.deltaY<0?1.15:1/1.15,x,y)},{passive:false});
+
+function setClasses(){app.classList.toggle('editing',editing);app.classList.toggle('cut',editing&&emode==='cut'&&(tool==='add'||tool==='erase'));app.classList.toggle('pan',editing&&emode==='cut'&&tool==='pan')}
+function showMasks(){drawHandles();for(const L of LAYERS)L.fo.style.display=(editing&&emode==='cut'&&L===cur)?'':'none';cursorEl.setAttribute('display',editing&&emode==='cut'&&(tool==='add'||tool==='erase')?'':'none');cursorEl.setAttribute('r',size/2)}
+const editBtn=document.getElementById('editbtn');
+editBtn.onclick=()=>{editing?finishEdit():startEdit()};
+document.getElementById('done').onclick=()=>finishEdit();
+function startEdit(){editing=true;closeCard();editBtn.setAttribute('aria-pressed','true');editBtn.textContent='Editing…';showTest=document.getElementById('showtest').checked;tstEl.style.display=showTest?'':'none';restackKey='';setClasses();showMasks();drawHandles()}
+function finishEdit(){editing=false;editBtn.setAttribute('aria-pressed','false');editBtn.textContent='Edit the room';showTest=false;tstEl.style.display='none';view={x:0,y:0,w:IW,h:IH};setView();restackKey='';setClasses();showMasks();floorG.innerHTML='';flushSave()}
+tstEl.style.display='none';
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{emode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('cutpanel').hidden=emode!=='cut';document.getElementById('pointpanel').hidden=emode!=='points';setClasses();showMasks();drawHandles()});
+document.getElementById('layers').innerHTML=LAYERS.map((L,i)=>`<label><input type="radio" name="layer" value="${L.id}" ${i?'':'checked'}><i style="--t:${L.t}"></i>${esc(L.name)}</label>`).join('');
+document.getElementById('layers').addEventListener('change',e=>{cur=LAYERS.find(L=>L.id===e.target.value);showMasks()});
+function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tool===t));setClasses();showMasks()}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+const sizeIn=document.getElementById('size');sizeIn.oninput=()=>{size=+sizeIn.value;document.getElementById('sizev').textContent=size;cursorEl.setAttribute('r',size/2)};
+document.getElementById('showtest').onchange=e=>{showTest=e.target.checked&&editing;tstEl.style.display=showTest?'':'none';restackKey=''};
+
+function snapshot(L){const c=document.createElement('canvas');c.width=IW;c.height=IH;c.getContext('2d').drawImage(L.mask,0,0);L.undo.push(c);if(L.undo.length>12)L.undo.shift()}
+function undoMask(){const c=cur.undo.pop();if(!c)return status('Nothing to undo on the '+cur.name.toLowerCase()+'.');cur.ctx.clearRect(0,0,IW,IH);cur.ctx.drawImage(c,0,0);compose(cur);markMask(cur)}
+function undoPoints(){const s=pundo.pop();if(!s)return status('Nothing to undo on the points.');const o=JSON.parse(s);N=o.N;E=o.E;buildAdj();for(const w of W)if(!N[w.at]||!ADJ[w.at]){w.at=Object.keys(ADJ)[0]}drawHandles();markPoints()}
+document.getElementById('undo').onclick=undoMask;document.getElementById('undol').onclick=()=>{const s=lundo.pop();if(!s)return status('Nothing to undo on the line.');cur.line=JSON.parse(s);restackKey='';drawLine();dirtyLines=true;saveSoon()};document.getElementById('undop').onclick=undoPoints;
+
+let drag=null,spaceDown=false;const lundo=[];
+function dab(a,b){const c=cur.ctx;c.save();c.globalCompositeOperation=tool==='erase'?'destination-out':'source-over';c.strokeStyle=c.fillStyle=cur.t;c.lineWidth=size;c.lineCap=c.lineJoin='round';
+  c.beginPath();if(a[0]===b[0]&&a[1]===b[1]){c.arc(a[0],a[1],size/2,0,Math.PI*2);c.fill()}else{c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.restore()}
+svg.addEventListener('pointerdown',e=>{
+  if(!editing)return;const p=toImg(e);
+  if(spaceDown||e.button===1||(emode==='cut'&&tool==='pan')){drag={kind:'pan',cx:e.clientX,cy:e.clientY,v:{...view}};app.classList.add('panning')}
+  else if(emode==='cut'&&tool==='otter'){testPos=p;drag={kind:'otter'};restackKey=''}
+  else if(emode==='cut'&&e.target.closest('.lhandle')){lundo.push(JSON.stringify(cur.line));drag={kind:'lpt',i:+e.target.closest('.lhandle').dataset.i}}
+  else if(emode==='cut'&&e.button===0){snapshot(cur);dab(p,p);drag={kind:'paint',last:p}}
+  else if(emode==='points'){const h=e.target.closest('.handle');if(!h)return;
+    if(e.altKey||e.button===2){removePoint(h.dataset.k);e.preventDefault();return}
+    pushP();drag={kind:'point',k:h.dataset.k}}
+  else return;
+  svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener('pointermove',e=>{
+  if(!editing)return;const p=toImg(e);cursorEl.setAttribute('cx',p[0]);cursorEl.setAttribute('cy',p[1]);if(!drag)return;
+  if(drag.kind==='pan'){const r=svg.getBoundingClientRect(),s=drag.v.w/Math.min(r.width,r.height*IW/IH);view.x=drag.v.x-(e.clientX-drag.cx)*s;view.y=drag.v.y-(e.clientY-drag.cy)*s;view.w=drag.v.w;setView()}
+  else if(drag.kind==='otter'){testPos=p}
+  else if(drag.kind==='paint'){dab(drag.last,p);drag.last=p}
+  else if(drag.kind==='point'){N[drag.k]=[Math.round(p[0]),Math.round(p[1])];drawHandles()}
+  else if(drag.kind==='lpt'){cur.line[drag.i]=[Math.round(p[0]),Math.round(p[1])];restackKey='';drawLine()}});
+function endDrag(){if(!drag)return;const k=drag.kind;drag=null;app.classList.remove('panning');if(k==='paint'){compose(cur);markMask(cur)}else if(k==='point')markPoints();else if(k==='lpt'){dirtyLines=true;saveSoon()}}
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+window.addEventListener('keydown',e=>{if(!editing)return;
+  if(e.code==='Space'){spaceDown=true;app.classList.add('panning');e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();emode==='cut'?undoMask():undoPoints()}
+  else if(emode==='cut'&&e.key.toLowerCase()==='a')setTool('add');else if(emode==='cut'&&e.key.toLowerCase()==='e')setTool('erase');
+  else if(e.key==='['){sizeIn.value=Math.max(3,size-4);sizeIn.oninput()}else if(e.key===']'){sizeIn.value=Math.min(120,size+4);sizeIn.oninput()}});
+window.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;app.classList.remove('panning')}});
+
+function pushP(){pundo.push(JSON.stringify({N,E}));if(pundo.length>40)pundo.shift()}
+svg.addEventListener('dblclick',e=>{if(!(editing&&emode==='points'))return;const l=e.target.closest('.editline');if(!l)return;
+  const a=l.dataset.a,b=l.dataset.b,p=toImg(e);pushP();let i=1;while(N['P'+i])i++;const k='P'+i;N[k]=[Math.round(p[0]),Math.round(p[1])];
+  E=E.filter(([x,y])=>!((x===a&&y===b)||(x===b&&y===a)));E.push([a,k],[k,b]);buildAdj();drawHandles();markPoints();status('Added a path point. Drag it where you like; Alt-click or right-click a cream point to remove it.')});
+svg.addEventListener('contextmenu',e=>{if(editing&&emode==='points'&&e.target.closest('.handle'))e.preventDefault()});
+function removePoint(k){if(LABEL[k]||OFFGRAPH.includes(k)){status('That one belongs to a station, so it stays. You can drag it instead.',true);return}
+  const nb=ADJ[k]||[];if(nb.length!==2){status('That point joins more than two paths, so removing it would cut the floor apart.',true);return}
+  pushP();delete N[k];E=E.filter(([x,y])=>x!==k&&y!==k);E.push([nb[0],nb[1]]);buildAdj();
+  for(const w of W){if(w.at===k)w.at=nb[0];w.path=w.path.filter(s=>s.n!==k)}drawHandles();markPoints();status('Point removed.')}
+function drawLine(){const u=view.w/IW,L=cur,pts=L.line.slice().sort((a,b)=>a[0]-b[0]);
+  let h=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="${6*u}" opacity=".6"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${L.t}" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}"/>`;
+  L.line.forEach((p,i)=>{h+=`<g class="lhandle handle" data-i="${i}"><circle cx="${p[0]}" cy="${p[1]}" r="${18*u}" fill="transparent"/><rect x="${p[0]-8*u}" y="${p[1]-8*u}" width="${16*u}" height="${16*u}" fill="${L.t}" stroke="#fff" stroke-width="${2.5*u}" transform="rotate(45 ${p[0]} ${p[1]})"/></g>`});
+  h+=`<text x="${pts[0][0]}" y="${pts[0][1]+28*u}" font-size="${18*u}" font-family="Nunito Sans" font-weight="700" fill="#fff" stroke="#1d2b23" stroke-width="${4*u}" paint-order="stroke">${esc(L.name)}: ground line</text>`;
+  floorG.innerHTML=h}
+function drawHandles(){
+  if(editing&&emode==='cut'){drawLine();return}
+  if(!(editing&&emode==='points')){floorG.innerHTML='';return}
+  const u=view.w/IW;let h='';
+  for(const [a,b] of E)h+=`<g class="editline" data-a="${a}" data-b="${b}"><line x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}" stroke="transparent" stroke-width="${18*u}"/><line x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}" stroke="#efe6d2" stroke-width="${3*u}" stroke-dasharray="${8*u} ${7*u}" opacity=".85"/></g>`;
+  for(const [f,t] of [['B1','LT'],['B3','CHR']])h+=`<line x1="${N[f][0]}" y1="${N[f][1]}" x2="${N[t][0]}" y2="${N[t][1]}" stroke="#c9a24a" stroke-width="${3*u}" stroke-dasharray="${3*u} ${5*u}"/>`;
+  for(const [k,p] of Object.entries(N)){const named=LABEL[k],r=(named?11:8)*u;
+    h+=`<g class="handle" data-k="${k}"><circle cx="${p[0]}" cy="${p[1]}" r="${r+8*u}" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${named?'#c9a24a':'#efe6d2'}" stroke="#1d2b23" stroke-width="${2.5*u}"/>`;
+    if(named)h+=`<text x="${p[0]+r+6*u}" y="${p[1]+5*u}" font-size="${20*u}" font-family="Nunito Sans" font-weight="700" fill="#fff" stroke="#1d2b23" stroke-width="${4*u}" paint-order="stroke">${esc(named)}</text>`;
+    h+='</g>'}
+  floorG.innerHTML=h;
+}
+
+/* ---------- keeping it: the Holt's own storage, plus export ---------- */
+let db=null,dl=null,dirtyPts=false,dirtyLines=false,lundoFor=null;const dirtyMasks=new Set();let saveT=null,saving=false;
+const stEl=document.getElementById('status');
+function status(t,warn){stEl.textContent=t;stEl.classList.toggle('warn',!!warn)}
+function markMask(L){dirtyMasks.add(L);saveSoon()}
+function markPoints(){dirtyPts=true;saveSoon()}
+function saveSoon(){status('Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(saveAll,900)}
+function flushSave(){if(dirtyPts||dirtyLines||dirtyMasks.size){clearTimeout(saveT);saveAll()}}
+async function saveAll(){
+  if(saving){saveSoon();return}
+  if(!db){status("Saving isn't available in this view, so use Export file or Copy as text to keep your changes.",true);return}
+  saving=true;let ok=true;
+  try{
+    if(dirtyLines){dirtyLines=false;await db.doc('holt/lines').set({v:1,lines:Object.fromEntries(LAYERS.map(L=>[L.id,L.line])),at:new Date().toISOString()})}
+    if(dirtyPts){dirtyPts=false;await db.doc('holt/points').set({v:2,points:N,edges:E,at:new Date().toISOString()})}
+    for(const L of [...dirtyMasks]){dirtyMasks.delete(L);const png=L.mask.toDataURL('image/png');
+      if(png.length>250000){ok=false;status('The '+L.name.toLowerCase()+' cut-out is too detailed to save here. Use Export file.',true);continue}
+      await db.doc('holt/mask_'+L.id).set({v:1,png,at:new Date().toISOString()})}
+    if(ok)status('Saved at '+now()+'. Your edits stay with the Holt.');
+  }catch(e){status('Saving failed ('+(e&&e.code||'error')+'). Use Export file to keep this version.',true)}
+  saving=false;
+}
+function exportJSON(){const o={kind:'otterlings-holt-room',v:2,saved:new Date().toISOString(),points:N,edges:E,lines:Object.fromEntries(LAYERS.map(L=>[L.id,L.line])),masks:{}};for(const L of LAYERS)o.masks[L.id]=L.mask.toDataURL('image/png');return JSON.stringify(o)}
+document.getElementById('export').onclick=async()=>{
+  if(!dl){status("Downloads aren't available in this view. Use Copy as text.",true);return}
+  try{await dl.save({filename:'otterlings-holt-room.json',data:exportJSON()});status('Exported.')}catch(e){status("The download didn't go through. Copy as text works too.",true)}};
+document.getElementById('copyjson').onclick=async()=>{try{await navigator.clipboard.writeText(exportJSON());status('Copied. Paste it anywhere to keep it.')}catch(e){status('Copying was blocked by the browser.',true)}};
+
+const okPt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>typeof n==='number'&&isFinite(n));
+function validPoints(p){if(!p||typeof p!=='object')return null;const out=JSON.parse(JSON.stringify(DEFN));for(const k in p){if(/^P\d{1,3}$/.test(k)&&okPt(p[k]))out[k]=[p[k][0],p[k][1]]}for(const k in out){const v=p[k];if(Array.isArray(v)&&v.length===2&&v.every(n=>typeof n==='number'&&isFinite(n)))out[k]=[v[0],v[1]]}return out}
+window.__holtPathCheck=(n,pts)=>{if(pts){N=pts;buildAdj()}let bad=0,raw=0;const keys=Object.keys(ADJ);
+  for(let i=0;i<n;i++){const w={at:pick(keys),pos:null,jit:22,el:{classList:{add(){}}},path:[]};w.pos=[...N[w.at]];const to=pick(keys);
+    const wt={};const wf=(a,b)=>dist(a,b)*rnd(1,1.7);const r=route(w.at,to,wf);const J=r.map(k=>jitter(N[k],22));const rawSteps=r.map((k,i)=>({n:k,p:J[i]}));const steps=r.map((k,i)=>({n:k,p:keepSide(N[k],[...J[i]])}));
+    const chk=(path)=>{let a=w.pos,c=0;for(const st of path){const b=st.p;for(let t=0;t<=1;t+=.02){const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+      for(const L of LAYERS)if(!behind(L,a[0],a[1])&&!behind(L,b[0],b[1])&&behind(L,x,y)){c++;break}}a=b}return c};
+    raw+=chk(rawSteps)>0;bad+=chk(safePath(w.pos,steps))>0}return {raw,bad}};
+window.__holtDepth=(x,y)=>{showTest=true;testPos=[x,y];restackKey='';restack();return [...stack.children].map(e=>e.id||e.getAttribute('data-l')).join(',')};
+async function boot(){
+  await new Promise(r=>{if(bd.complete)r();else{bd.onload=r;bd.onerror=r}});
+  await Promise.all(LAYERS.map(async L=>{try{setMaskFrom(L,await loadImg('mask-'+L.id+'.png'))}catch(e){}compose(L)}));
+  status('Loading your saved edits…');
+  const timer=setTimeout(()=>status("Saved edits can't be reached yet; showing the starting cut-outs.",true),10000);
+  try{
+    const [d,w]=await Promise.all([window.claude?claude.use('db'):null,window.claude?claude.use('downloads'):null]);db=d;dl=w;
+    if(!db){clearTimeout(timer);status("Saving isn't available in this view, so use Export file or Copy as text to keep your changes.",true);return}
+    const ps=await db.doc('holt/points').get();if(ps.exists){const dd=ps.data(),v=validPoints(dd.points);if(v){N=v;
+      const ed=dd.edges;if(Array.isArray(ed)&&ed.length&&ed.every(e=>Array.isArray(e)&&e.length===2&&N[e[0]]&&N[e[1]]&&!OFFGRAPH.includes(e[0])&&!OFFGRAPH.includes(e[1]))){E=ed.map(e=>[String(e[0]),String(e[1])])}
+      /* keep only points that are on the floor graph or are fixed spots */
+      buildAdj();for(const k of Object.keys(N))if(/^P\d/.test(k)&&!ADJ[k])delete N[k];
+      for(const w of W){if(!ADJ[w.at])w.at=pick(Object.keys(ADJ));if(!w.ex){w.pos=[...N[w.at]];w.path=[];w.paused=rnd(.3,2)}}}}
+    const ls=await db.doc('holt/lines').get();if(ls.exists){const lo=ls.data().lines||{};for(const L of LAYERS){const v=lo[L.id];if(Array.isArray(v)&&v.length>=2&&v.length<=6&&v.every(okPt))L.line=v.map(q=>[q[0],q[1]])}restackKey=''}
+    for(const L of LAYERS){const s=await db.doc('holt/mask_'+L.id).get();const png=s.exists&&s.data().png;
+      if(typeof png==='string'&&png.startsWith('data:image/png;base64,')){try{setMaskFrom(L,await loadImg(png));compose(L)}catch(e){}}}
+    clearTimeout(timer);status('Ready. Changes save by themselves.');drawHandles();
+    await pollJobs(true);setInterval(()=>{if(!document.hidden)pollJobs(false)},5000);
+  }catch(e){clearTimeout(timer);status("Saved edits couldn't be loaded ("+(e&&e.code||'error')+'). Export still works.',true)}
+}
+
+/* ---- the live feed: jobs I write into the db doc holt/jobs ---- */
+const JOBKEY={sig:'sig','significant otter':'sig',significant:'sig',jotter:'s3',jot:'s3',s3:'s3',spotter:'s4',spot:'s4',s4:'s4',trotter:'s5',trot:'s5',s5:'s5'};
+const IDLE_TASK='None yet. Pottering about the room while there is no work.',STALE_H=3,WORKST=['reading','filing','calendar','post','trumpet','desk'];
+let JOBS=[],CRONS=[];
+const jobAge=j=>(Date.now()-Date.parse(j.started))/36e5;
+const fmtT=iso=>{const d=new Date(iso);if(!iso||isNaN(d))return '';const same=new Date().toDateString()===d.toDateString();return (same?'':d.toLocaleDateString([], {day:'numeric',month:'short'})+' ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false})};
+const jobOtter=j=>OT.find(o=>o.id===JOBKEY[String(j.otter||'').toLowerCase()]);
+const otterName=j=>{const o=jobOtter(j);return o?o.name:(j.otter?String(j.otter):'Waiting for an otter')};
+const jobStation=j=>WORKST.includes(j.station)?j.station:((jobOtter(j)||{}).fav||['desk'])[0];
+function updateTag(){const n=JOBS.filter(j=>!j.ended&&jobAge(j)<STALE_H).length;document.getElementById('jobtag').textContent=n?(n===1?'One job running':n+' jobs running'):'No jobs running: the Otterlings are pottering'}
+function applyJobs(list,first){
+  list=(Array.isArray(list)?list:[]).filter(j=>j&&j.id!=null&&typeof j.task==='string'&&j.started).slice(-60);
+  const old=new Map(JOBS.map(j=>[String(j.id),j]));JOBS=list;
+  if(first){const ev=[];for(const j of list.slice(-25)){ev.push({at:j.started,who:otterName(j),msg:'took a job: '+j.task});if(j.ended)ev.push({at:j.ended,who:otterName(j),msg:'finished: '+j.task+(j.result?' ('+j.result+')':'')})}
+    ev.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));for(const e of ev)LOG.push({t:fmtT(e.at),who:e.who,msg:e.msg})}
+  else for(const j of list){const o=old.get(String(j.id));if(!o)addLog(otterName(j),'took a job: '+j.task);if(j.ended&&!(o&&o.ended))addLog(otterName(j),'finished: '+j.task+(j.result?' ('+j.result+')':''))}
+  if(LOG.length>80)LOG.splice(1,LOG.length-80);
+  for(const w of W){const j=list.filter(j=>!j.ended&&jobOtter(j)===w.o&&jobAge(j)<STALE_H).pop()||null,prev=w.job;
+    if(j){w.job={id:j.id,station:jobStation(j)};w.o.state=w.mode==='roam'?'working':w.o.state;w.o.task=j.task;w.o.since=fmtT(j.started);
+      if(!prev||prev.id!==j.id){if(!first)sayW(w,pick(['On it!','Right away!','Paws to work!','Otter it at once!']),2.5);if(w.nap>0)wake(w);if(w.mode==='roam'&&!w.ex){if(!w.path.length){w.act=null;w.paused=Math.min(w.paused,.3)}else redirect(w)}}}
+    else{w.job=null;if(prev){if(w.mode==='roam')w.o.state='preview';w.o.task=IDLE_TASK;w.o.since='';if(!first)sayW(w,pick(['All done!','Finished!','Done and dusted!']),2.5);if(!w.ex&&!w.path.length)w.paused=Math.min(w.paused,1.5)}}}
+  updateTag();render()}
+/* an otter already walking somewhere finishes the step it is on, then turns for its job */
+function redirect(w){const i=w.path.findIndex(st=>st.n);if(i<0)return;const n=w.path[i].n,k=w.job.station;
+  if(w.target&&EX[w.target]&&EXLOCK[EX[w.target].to]===w)EXLOCK[EX[w.target].to]=null;
+  if(EX[k]){const L=EXLOCK[EX[k].to];if(L&&L!==w)return;EXLOCK[EX[k].to]=w}
+  w.target=k;const r=ADJ[n]&&ADJ[ST[k].node]?route(n,ST[k].node,(a,b)=>dist(a,b)):[];if(!r.length)return;
+  const keep=w.path.slice(0,i+1),last=keep[keep.length-1].p;w.path=keep.concat(safePath(last,r.slice(1).map((m,j)=>({n:m,p:keepSide(N[m],jitter(N[m],j===r.length-2?(EX[k]?0:6):w.jit))}))))}
+async function pollJobs(first){if(!db)return;try{const s=await db.doc('holt/jobs').get();applyJobs(s.exists?s.data().jobs:[],first);
+  const c=await db.doc('holt/crons').get();CRONS=c.exists&&Array.isArray(c.data().crons)?c.data().crons:[];if(tab==='sched')render()}catch(e){}}
+window.__holtJobs=(list,first)=>applyJobs(list,first);window.__holtW=()=>W.map(w=>({id:w.o.id,at:w.at,target:w.target,st:w.o.station,job:w.job,path:w.path.length,paused:+w.paused.toFixed(1),nap:w.nap,ex:w.ex&&w.ex.stage,act:w.act&&w.act.v,mode:w.mode}));
+
+
+{const TH=[['walnut', 'Walnut and brass', 'The desk itself'], ['moonlit', 'Moonlit study', 'Night-blue and silver, from the window'], ['ivy', 'Ivy and copper', 'Deep leaf green, warm copper'], ['plum', 'Gothic plum', 'Aubergine, old gold, rose'], ['raven', 'Raven ink', 'Charcoal, pewter, a crimson seal']];const box=document.querySelector('#themes .themelist');const set=k=>{document.documentElement.dataset.ui=k;try{localStorage.setItem('holt_theme',k)}catch(e){}box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===k))};
+  box.innerHTML=TH.map(([k,n,d])=>`<button role="radio" data-k="${k}" data-ui-preview="${k}"><span class="sw" data-ui="${k}"><i style="background:var(--w1)"></i><i style="background:var(--m2)"></i><i style="background:var(--paper)"></i><i style="background:var(--s1)"></i></span><span>${n}<small>${d}</small></span></button>`).join('');
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)set(b.dataset.k)});let k='walnut';try{k=localStorage.getItem('holt_theme')||'walnut'}catch(e){}set(TH.some(t=>t[0]===k)?k:'walnut')}
+
+render();
+requestAnimationFrame(tick);
+boot();
+}
+</script>
+</body>
+</html>
